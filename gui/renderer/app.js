@@ -22,6 +22,7 @@ const KIND_LABEL = {
   store: '应用商店',
   browser: '浏览器',
   input: '输入法',
+  shell: 'Shell 工具',
   dev: '开发环境',
   tool: '基础工具',
 };
@@ -203,6 +204,7 @@ async function runComponentAction() {
 
   const nodeUsesPackageManager = state.system?.packageManager === 'apk' || state.system?.libc === 'musl';
   const systemKeys = ['python', 'git', 'docker', 'build-essential', 'spark-store', 'qoder-cn', 'workbuddy', 'edge', 'chrome', 'chromium', 'firefox'];
+  systemKeys.push(...state.components.filter((c) => c.kind === 'shell' && c.key !== 'ghostty').map((c) => c.key));
   if (nodeUsesPackageManager) systemKeys.push('node');
   const targets = new Set(keys);
   if (rimeFrontend) targets.delete('rime');

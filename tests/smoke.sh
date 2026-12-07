@@ -453,6 +453,25 @@ test "$(comp_field workbuddy 3)" = office
   grep -F 'schema: luna_pinyin' "$fcitx_dir/build/default.yaml"
   test ! -f "$fcitx_dir/default.yaml"
 )
+(
+  for key in kitty ghostty alacritty tmux zsh fish fzf zoxide; do
+    test "$(comp_field "$key" 3)" = shell
+  done
+  pm_install() { test "$*" = kitty; }
+  _install_system_pkg kitty
+  _deb_version() { test "$1" = kitty && printf '0.32.2\n'; }
+  test "$(LQD_PM=apt uninstall_target kitty)" = 'deb|kitty'
+  _install_release() {
+    test "$1:$2:$3:$4:$6" = "ghostty:ghostty:v1.4.0:$asset:pkgforge-dev/ghostty-appimage"
+    test "$5" = "$expected_sha"
+  }
+  asset=Ghostty-1.4.0-x86_64.AppImage
+  expected_sha=50ad4f8b54a01e7d41426e7d12ffae9c88aa1c516ac140755e2bca596e1d2ae6
+  LQD_ARCH=amd64 _install_ghostty
+  asset=Ghostty-1.4.0-aarch64.AppImage
+  expected_sha=932e21c671c215e6140633027acb4e8705cef3377d335202211c32d88b5bf506
+  LQD_ARCH=arm64 _install_ghostty
+)
 printf 'damaged\n' > "$tmp/bad"
 printf 'verified\n' > "$tmp/good"
 sha=$(sha256sum "$tmp/good" | awk '{print $1}')

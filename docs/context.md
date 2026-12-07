@@ -23,9 +23,11 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - 应用商店包含 Komi 的 amd64 AppImage 和星火的 amd64、arm64 `.deb`。Komi 安装到用户目录，星火通过 APT 安装并通过 `dpkg-query` 检测状态。两者复用预置文件、自建镜像和 SHA-256 校验。
 - 浏览器包含 Microsoft Edge、Google Chrome、Chromium、Zen Browser 和 Firefox。Edge 使用官方 amd64 软件包，Chrome 同时支持 arm64，均从官方元数据发现并校验。Zen 使用可校验的上游归档，Chromium 和 Firefox 使用发行版软件仓库或 Ubuntu Snap。
 - [`lib/rime.sh`](../lib/rime.sh) 根据当前输入法和桌面环境推荐 Fcitx 5 或 IBus，经确认后安装框架与 RIME 引擎。雾凇拼音从经过 SHA-256 校验的上游归档安装到当前用户的输入法目录，保留已有自定义文件。GUI 分开执行提权安装和用户目录写入。
+- Shell 工具包括 Kitty、Ghostty、Alacritty、tmux、Zsh、fish、fzf 和 zoxide。Ghostty 使用官方文档列出的社区 AppImage，按发布时的 SHA-256 校验。其余工具使用发行版的软件包管理器。
 
 ## 验证与适配范围
 
+- Shell 工具已在 Ubuntu 24.04 arm64 实测安装。Kitty 和 Ghostty 验证了命令行版本输出，Ghostty 也验证了无 FUSE 运行、卸载和 amd64 镜像校验。
 - RIME 的 Fcitx 5、IBus 安装与雾凇拼音词库编译已在 Ubuntu 24.04 arm64 容器验证。终端确认取消、GUI 提权分离、镜像校验和已有配置保留均已验证。
 - 系统配置已在 Ubuntu 24.04 容器的隔离网卡上验证 NetworkManager 回退、持久化固定 IP 和临时 DNS。Netplan 已验证配置生成。Hosts 冒烟测试覆盖演练、备份、保留自定义别名和重复执行。
 - Chrome 和 Zen 已在 Ubuntu 24.04 arm64 容器完成安装，Edge 的 deb 和 rpm 来源已核对官方版本元数据与 SHA-256。

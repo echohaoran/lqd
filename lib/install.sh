@@ -36,6 +36,14 @@ chromium|Chromium|browser|开源 Chromium 浏览器，支持 Chrome 扩展||chro
 zen|Zen Browser|browser|基于 Firefox，提供工作区和分屏浏览||zen|0|参阅 Zen Browser 官方下载页
 firefox|Mozilla Firefox|browser|开源浏览器，支持扩展和跟踪保护||firefox|0|使用发行版软件仓库
 rime|RIME 中文输入法|input|按桌面推荐输入法框架，自动安装雾凇拼音||rime|0|lqd rime install
+kitty|Kitty|shell|GPU 加速终端，支持标签页、分屏和图像||kitty|0|使用发行版软件仓库
+ghostty|Ghostty|shell|原生界面的 GPU 加速终端，支持标签页和分屏||ghostty|0|下载 Ghostty Linux AppImage
+alacritty|Alacritty|shell|轻量 GPU 加速终端，支持自定义快捷键||alacritty|0|使用发行版软件仓库
+tmux|tmux|shell|在终端管理多个会话、窗口和窗格||tmux|0|使用发行版软件仓库
+zsh|Zsh|shell|支持高级补全、主题和插件的命令行 Shell||zsh|0|使用发行版软件仓库
+fish|fish|shell|提供自动建议、语法高亮和补全的 Shell||fish|0|使用发行版软件仓库
+fzf|fzf|shell|模糊查找文件、命令历史和其他条目||fzf|0|使用发行版软件仓库
+zoxide|zoxide|shell|根据访问历史快速跳转常用目录||zoxide|0|使用发行版软件仓库
 node|Node.js LTS|dev|运行 JavaScript 和 npm 命令行工具||node|0|通过 Node.js 镜像或发行版包管理器安装
 python|Python 3|dev|运行 Python 脚本，支持 pip 和虚拟环境||python3|0|apt install python3 python3-pip python3-venv
 rust|Rust|dev|用 rustup 管理工具链，用 Cargo 构建||cargo|0|curl https://sh.rustup.rs -sSf | sh -s -- -y
@@ -63,6 +71,7 @@ comp_kind_label() {
     store)  printf '应用商店' ;;
     browser) printf '浏览器' ;;
     input) printf '输入法' ;;
+    shell) printf 'Shell 工具' ;;
     dev)    printf '开发环境' ;;
     tool)   printf '基础工具' ;;
     *)      printf '%s' "$1" ;;
@@ -78,6 +87,17 @@ _deb_version() {
 
 _rpm_version() {
   has rpm && rpm -q --qf '%{VERSION}\n' "$1" 2>/dev/null
+}
+
+_system_package_version() {
+  local pkg=$1
+  case "$LQD_PM" in
+    apt) _deb_version "$pkg" ;;
+    dnf|yum|zypper) _rpm_version "$pkg" ;;
+    pacman) pacman -Q "$pkg" 2>/dev/null | awk 'NF == 2 {print $2; found=1} END {exit !found}' ;;
+    apk) apk info -e "$pkg" >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
 }
 
 comp_version() {
@@ -96,7 +116,8 @@ comp_version() {
       _browser_installed "$bin"
       return
       ;;
-    orca-ide|komi-store|zcode|kiro|zed|zen) return 0 ;; # 版本探测不启动桌面应用。
+    kitty|alacritty|tmux|zsh|fish|fzf|zoxide) _system_package_version "$bin"; return ;;
+    orca-ide|komi-store|zcode|kiro|zed|zen|ghostty) return 0 ;; # 版本探测不启动桌面应用。
     rime) return 0 ;;
   esac
   has "$bin" || return 1
@@ -204,6 +225,8 @@ _binary_release_sha() {
     zcode:amd64) printf '%s\n' 50b4ef19ddc6dde1936a27be52810441b07c225ef3bd3c05e790ca399a5d7568 ;;
     zcode:arm64) printf '%s\n' 62630cbe10b4d3fbe4319ad2072ff9da1492af0a17dc452a710d7480f5fd05d4 ;;
     komi-store:amd64) printf '%s\n' 0244dcc248119a314d9a081ec6fcd806b6bdb4362c569c83e4aac0d77a33846b ;;
+    ghostty:amd64) printf '%s\n' 50ad4f8b54a01e7d41426e7d12ffae9c88aa1c516ac140755e2bca596e1d2ae6 ;;
+    ghostty:arm64) printf '%s\n' 932e21c671c215e6140633027acb4e8705cef3377d335202211c32d88b5bf506 ;;
     *) return 1 ;;
   esac
 }
@@ -217,6 +240,17 @@ _install_orca() {
   esac
   sha=$(_binary_release_sha orca)
   _install_release orca orca-ide v1.4.294 "$asset" "$sha" stablyai/orca
+}
+
+_install_ghostty() {
+  local arch sha version=1.4.0
+  case "$LQD_ARCH" in
+    amd64) arch=x86_64 ;;
+    arm64) arch=aarch64 ;;
+    *) err "Ghostty AppImage 暂不支持 $LQD_ARCH"; return 1 ;;
+  esac
+  sha=$(_binary_release_sha ghostty) || return 1
+  _install_release ghostty ghostty "v$version" "Ghostty-$version-$arch.AppImage" "$sha" pkgforge-dev/ghostty-appimage
 }
 
 _install_magpie() {
@@ -452,13 +486,7 @@ _browser_installed() {
     has snap && snap list "$1" 2>/dev/null | awk 'NR == 2 {print $2; found=1} END {exit !found}'
     return
   fi
-  case "$LQD_PM" in
-    apt) _deb_version "$pkg" ;;
-    dnf|yum|zypper) _rpm_version "$pkg" ;;
-    pacman) pacman -Q "$pkg" 2>/dev/null | awk 'NF == 2 {print $2; found=1} END {exit !found}' ;;
-    apk) apk info -e "$pkg" >/dev/null 2>&1 ;;
-    *) return 1 ;;
-  esac
+  _system_package_version "$pkg"
 }
 
 _chrome_package() (
@@ -929,7 +957,8 @@ install_one() {
     komi-store) _install_komi_store; rc=$? ;;
     spark-store) _install_spark_store; rc=$? ;;
     edge|chrome|chromium|zen|firefox) _install_browser "$key"; rc=$? ;;
-    git|build-essential) _install_system_pkg "$key"; rc=$? ;;
+    ghostty) _install_ghostty; rc=$? ;;
+    git|build-essential|kitty|alacritty|tmux|zsh|fish|fzf|zoxide) _install_system_pkg "$key"; rc=$? ;;
     *)
       if [ "$needs_node" = "1" ]; then
         _install_npm "$(comp_field "$key" 5)" "$bin"; rc=$?

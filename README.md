@@ -183,6 +183,21 @@ lqd rime install ibus
 
 框架与 Lua 插件通过发行版的软件源安装。雾凇拼音需要 librime 1.8.5 或更新版本，Ubuntu 22.04 的默认软件源版本较旧。词库支持 `LQD_RELEASE_DIR`、`LQD_RELEASE_BASE_URL` 和 GitHub 下载镜像，下载后按固定上游提交的 SHA-256 校验。自建镜像路径为 `rime/fbcc4a40e88062ec5924df7b302dc4c0e9f45359/rime-ice.tar.gz`。
 
+### 🖥️ Shell 工具
+
+| 组件 | 用途 | 上游项目 |
+|---|---|---|
+| `kitty` | GPU 加速终端，支持标签页、分屏和图像 | [Kitty](https://sw.kovidgoyal.net/kitty/) |
+| `ghostty` | 原生界面的 GPU 加速终端，支持标签页和分屏 | [Ghostty](https://ghostty.org/) |
+| `alacritty` | 轻量 GPU 加速终端，支持自定义快捷键 | [Alacritty](https://alacritty.org/) |
+| `tmux` | 在终端管理多个会话、窗口和窗格 | [tmux](https://github.com/tmux/tmux) |
+| `zsh` | 支持高级补全、主题和插件的命令行 Shell | [Zsh](https://www.zsh.org/) |
+| `fish` | 提供自动建议、语法高亮和补全的 Shell | [fish](https://fishshell.com/) |
+| `fzf` | 模糊查找文件、命令历史和其他条目 | [fzf](https://github.com/junegunn/fzf) |
+| `zoxide` | 根据访问历史快速跳转常用目录 | [zoxide](https://github.com/ajeetdsouza/zoxide) |
+
+在「安装 → Shell 工具」勾选，也可运行 `lqd install kitty ghostty`。Ghostty 使用官方文档列出的社区 AppImage，支持 amd64 和 arm64，优先使用预置包、自建镜像和 GitHub 下载镜像，并校验 SHA-256。镜像相对路径为 `ghostty/v1.4.0/Ghostty-1.4.0-{x86_64,aarch64}.AppImage`。安装后运行 `ghostty`。缺少 FUSE 时可用 `APPIMAGE_EXTRACT_AND_RUN=1 ghostty`。其余 Shell 工具使用当前发行版的软件源，包可用性由发行版决定。 [Ghostty 社区 AppImage](https://github.com/pkgforge-dev/ghostty-appimage)
+
 ### 🧰 开发环境与基础工具
 
 | 组件 | 安装内容 | 用途 |
@@ -319,7 +334,7 @@ lqd system repair-hosts
 
 ### 终端工作区 · 键盘和鼠标
 
-顶部有安装、卸载、换源、检测、体检、清单、帮助、LQD 和系统配置九个页签。安装、卸载和清单按 AI Agent、编程 IDE、办公助手、应用商店、浏览器、输入法、开发环境和基础工具分组。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`9` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空。换源页按 `t` 测所选镜像，回车执行所选操作。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
+顶部有安装、卸载、换源、检测、体检、清单、帮助、LQD 和系统配置九个页签。安装、卸载和清单按 AI Agent、编程 IDE、办公助手、应用商店、浏览器、输入法、Shell 工具、开发环境和基础工具分组。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`9` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空。换源页按 `t` 测所选镜像，回车执行所选操作。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
 
 ![LQD 早期终端选单中的组件勾选演示](./docs/screenshots/terminal-tui.gif)
 

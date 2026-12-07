@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # 只移除已知安装位置中的组件，配置、工作区和共享依赖由上游或用户管理。
 
+_system_uninstall_target() {
+  local pkg=$1
+  case "$LQD_PM" in
+    apt) printf 'deb|%s\n' "$pkg" ;;
+    dnf|yum|zypper) printf 'rpm|%s\n' "$pkg" ;;
+    pacman|apk) printf '%s|%s\n' "$LQD_PM" "$pkg" ;;
+    *) return 1 ;;
+  esac
+}
+
 # 输出 安装方式|目标；同名程序出现在 PATH 中并不代表可以卸载。
 uninstall_target() {
   local key=$1 bin pkg target version prefix="$HOME/.local"
@@ -24,12 +34,12 @@ uninstall_target() {
       _browser_installed "$key" >/dev/null || return 1
       pkg=$(_browser_package "$key")
       if [ "$pkg" = snap ]; then printf 'snap|%s\n' "$key"; return; fi
-      case "$LQD_PM" in
-        apt) printf 'deb|%s\n' "$pkg" ;;
-        dnf|yum|zypper) printf 'rpm|%s\n' "$pkg" ;;
-        pacman|apk) printf '%s|%s\n' "$LQD_PM" "$pkg" ;;
-        *) return 1 ;;
-      esac
+      _system_uninstall_target "$pkg"
+      return
+      ;;
+    kitty|alacritty|tmux|zsh|fish|fzf|zoxide)
+      _system_package_version "$key" >/dev/null || return 1
+      _system_uninstall_target "$key"
       return
       ;;
     kiro|zed|zen)
@@ -42,7 +52,7 @@ uninstall_target() {
       printf 'tree|%s\n' "$key-$version"
       return 0
       ;;
-    orca|magpie|zcode|antigravity|komi-store|kimi-code|muse-cli)
+    orca|magpie|zcode|antigravity|komi-store|kimi-code|muse-cli|ghostty)
       bin=$(comp_field "$key" 6)
       if [ -f "$prefix/bin/$bin" ] && [ ! -L "$prefix/bin/$bin" ] &&
          { [ -f "$prefix/share/lqd/binaries/$key.sha256" ] || _binary_release_sha "$key" >/dev/null; }; then
