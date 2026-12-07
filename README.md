@@ -31,6 +31,7 @@
 ./lqd install orca magpie            # 安装 Orca 桌面版和 Magpie CLI
 ./lqd install komi-store spark-store # 安装 Komi 与星火应用商店
 ./lqd install opencode codex         # 安装 npm 分发的 Agent CLI
+./lqd install hermes-agent openclaw deepseek-harness zcode grok antigravity
 bash ./scripts/install.sh            # 将 LQD 装到 ~/.local/bin
 ```
 
@@ -77,8 +78,16 @@ LQD_DOWNLOAD_BASE_URL=https://mirror.example.com/lqd/v0.1.0 bash ./scripts/insta
 | `claude` | Claude Code CLI | [anthropics/claude-code](https://github.com/anthropics/claude-code) |
 | `orca` | Orca Linux AppImage | [stablyai/orca](https://github.com/stablyai/orca) |
 | `magpie` | Magpie Linux CLI | [yetone/magpie](https://github.com/yetone/magpie) · [发布仓库](https://github.com/yetone/magpie-releases) |
+| `hermes-agent` | Hermes Agent，运行 `hermes` | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) |
+| `openclaw` | OpenClaw CLI，运行 `openclaw onboard` 配置 | [openclaw/openclaw](https://github.com/openclaw/openclaw) |
+| `deepseek-harness` | DeepSeek Harness，运行 `dsh web` 打开本地界面 | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) |
+| `zcode` | 智谱 ZCode 桌面版，运行 `zcode` | [ZCode 官方下载](https://zcode.z.ai/cn/docs/install) |
+| `grok` | Grok Build CLI，运行 `grok` | [xai-org/grok-build](https://github.com/xai-org/grok-build) |
+| `antigravity` | Google Antigravity CLI，运行 `agy` | [Google Antigravity CLI](https://antigravity.google/docs/cli/getting-started) |
 
-四个 npm Agent CLI 会自动准备兼容的 Node.js 和 npm。
+LQD 会为 npm 分发的 Agent 准备兼容的 Node.js 和 npm。OpenClaw 需要 Node.js 24.16–24.x 或 26.1 及以上，DeepSeek Harness 需要 Node.js 24.9 或更新版本。在 glibc Linux 上，缺少兼容版本时会从镜像安装 Node.js 24 LTS。
+
+Hermes Agent 安装完成后运行 `hermes setup` 配置模型。Grok 与 Antigravity 的登录、订阅及服务可用性以各自上游为准。ZCode AppImage 支持 amd64 和 arm64，需要 glibc 和 Linux 图形桌面。缺少 FUSE 时，可运行 `APPIMAGE_EXTRACT_AND_RUN=1 zcode`。
 
 ### 🛍️ 应用商店
 
@@ -97,6 +106,8 @@ LQD_DOWNLOAD_BASE_URL=https://mirror.example.com/lqd/v0.1.0 bash ./scripts/insta
 ### 下载来源
 
 - npm Agent CLI 默认使用 npmmirror。glibc Linux 上的 Node.js 默认从 npmmirror 获取，Alpine 通过 apk 安装。
+- Hermes Agent 使用经过 SHA-256 校验的官方安装脚本，并优先使用包含同一上游版本提交的中文社区 CNB 镜像。可以用 `HERMES_REPO_URL` 指定 Git 镜像。上游安装过程还会下载运行时依赖，浏览器与桌面操作组件在 LQD 安装时跳过。
+- ZCode 从官方 CDN 下载。Antigravity CLI 从 Google 官方分发地址下载，支持 amd64、arm64 的 glibc 和 musl 产物。两者都优先使用预置文件或自建镜像，并校验 SHA-256。Google 下载地址在部分网络下可能访问失败，可把对应产物放在下述镜像目录中。
 - Rust 工具链默认使用中科大镜像，Go 安装包优先从阿里云镜像下载。Docker 使用上游安装器，软件包与仓库走阿里云。可用 `LQD_DOCKER_INSTALLER` 指定自备的安装器路径或 HTTPS URL。
 - Orca 和 Magpie 使用固定版本的上游 Linux 产物，支持 amd64 与 arm64。优先尝试自建镜像。默认 Orca 通过 `gh-proxy.com` 下载，Magpie 优先使用 `usemagpie.ai` 的官方分发地址。镜像下载失败时会尝试上游地址，每次都按上游 SHA-256 校验。
 - Komi 默认通过 GitHub 下载代理获取 AppImage，并按 GitHub 发布的 SHA-256 校验。星火默认从项目的 Gitee 发布页下载 `.deb`，以 LQD 记录的官方发布包 SHA-256 校验。两个组件都优先使用预置文件或自建镜像。
@@ -120,6 +131,8 @@ assets/
 ```bash
 LQD_RELEASE_DIR=./assets ./lqd install orca magpie
 ```
+
+其他组件使用同一目录规则。Hermes Agent 安装脚本放在 `hermes-agent/v0.23.6/install.sh`，ZCode 放在 `zcode/4.1.2/ZCode-4.1.2-linux-{x64,arm64}.AppImage`，Antigravity 放在 `antigravity/1.5.25/cli_linux_{x64,arm64}{,_musl}.tar.gz`。花括号表示按架构和 libc 选择对应文件名。
 
 npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_NODE_MIRROR`、`RUSTUP_DIST_SERVER` 与 `RUSTUP_UPDATE_ROOT`、`LQD_GO_MIRROR` 覆盖。LQD 优先使用国内镜像，具体可达性取决于当地网络与镜像状态。
 

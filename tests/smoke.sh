@@ -88,6 +88,35 @@ test "$(comp_field orca 6)" = orca-ide
 test "$(comp_field magpie 6)" = magpie
 test "$(comp_field komi-store 2)" = 'Komi应用商店-Github开源应用推荐'
 test "$(comp_field spark-store 2)" = '星火应用商店-常见国内应用推荐'
+for entry in hermes-agent:hermes openclaw:openclaw deepseek-harness:dsh zcode:zcode grok:grok antigravity:agy; do
+  test "$(comp_field "${entry%:*}" 6)" = "${entry#*:}"
+done
+(
+  npm() { :; }
+  node() { printf '%s\n' "$node_version"; }
+  node_version=v22.19.0
+  _node_ready
+  if _node_ready openclaw || _node_ready dsh; then exit 1; fi
+  node_version=v24.9.0
+  _node_ready dsh
+  if _node_ready openclaw; then exit 1; fi
+  node_version=v24.16.0
+  _node_ready openclaw
+  node_version=v25.0.0
+  if _node_ready openclaw; then exit 1; fi
+  node_version=v26.1.0
+  _node_ready openclaw
+)
+(
+  export HOME="$tmp/home" LQD_RELEASE_DIR="$tmp/releases"
+  mkdir -p "$LQD_RELEASE_DIR/antigravity/test"
+  printf '#!/bin/sh\nexit 0\n' > "$tmp/antigravity"
+  tar -czf "$LQD_RELEASE_DIR/antigravity/test/agy.tar.gz" -C "$tmp" antigravity
+  sha=$(sha256sum "$LQD_RELEASE_DIR/antigravity/test/agy.tar.gz" | awk '{print $1}')
+  _install_binary antigravity agy test agy.tar.gz "$sha" antigravity
+  cmp "$tmp/antigravity" "$HOME/.local/bin/agy"
+  "$HOME/.local/bin/agy"
+)
 (
   dpkg-query() { printf 'config-files\t5.3.6\n'; }
   if comp_installed spark-store; then exit 1; fi

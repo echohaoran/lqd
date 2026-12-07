@@ -3,7 +3,8 @@
 #
 # 所有安装都先检测，已存在则跳过。npm 使用用户级前缀。
 
-# 组件清单：key|名称|类型|说明|包名|可执行文件|是否需要node|手动命令
+# 组件清单：key|名称|类型|说明|npm 包（可指定版本）|可执行文件|是否需要node|手动命令
+# Grok 在 npmmirror 的 latest 标签仍指向早期 macOS 专用版，因此指定 Linux 兼容版本。
 LQD_COMPONENTS='
 opencode|OpenCode|agent|开源终端编码 Agent，支持多模型与本地模型|opencode-ai|opencode|1|npm i -g opencode-ai
 pi|Pi Agent|agent|Pi 编码 Agent，可接自定义网关|@earendil-works/pi-coding-agent|pi|1|npm i -g @earendil-works/pi-coding-agent
@@ -11,6 +12,12 @@ codex|Codex CLI|agent|OpenAI Codex 命令行 Agent|@openai/codex|codex|1|npm i -
 claude|Claude Code|agent|Anthropic Claude Code 命令行 Agent|@anthropic-ai/claude-code|claude|1|npm i -g @anthropic-ai/claude-code
 orca|Orca|agent|AI Agent 工作区与桌面终端||orca-ide|0|下载 Orca Linux AppImage
 magpie|Magpie|agent|模型网关与 AI Agent 工具（CLI）||magpie|0|下载 Magpie Linux CLI
+hermes-agent|Hermes Agent|agent|Nous Research 的个人 AI Agent||hermes|0|参阅 Hermes Agent 官方安装文档
+openclaw|OpenClaw|agent|支持多消息平台的个人 AI 助手|openclaw|openclaw|1|npm i -g openclaw
+deepseek-harness|DeepSeek Harness|agent|DeepSeek 的本地 Agent 与 Web 界面|@deepseek-ai/dsh|dsh|1|npm i -g @deepseek-ai/dsh
+zcode|ZCode|agent|智谱 ZCode 桌面开发环境||zcode|0|下载 ZCode Linux AppImage
+grok|Grok Build|agent|Grok 终端编码 Agent|@xai-official/grok@1.0.104|grok|1|npm i -g @xai-official/grok@1.0.104
+antigravity|Google Antigravity CLI|agent|Google Antigravity 终端编码 Agent||agy|0|参阅 Google Antigravity CLI 安装文档
 komi-store|Komi应用商店-Github开源应用推荐|store|Linux amd64 AppImage||komi-store|0|下载 Komi Store Linux AppImage
 spark-store|星火应用商店-常见国内应用推荐|store|APT 系统，支持 amd64、arm64||spark-store|0|从 Gitee 下载星火商店并用 APT 安装
 node|Node.js LTS|dev|JavaScript 运行时，npm Agent CLI 的依赖||node|0|通过 Node.js 镜像或发行版包管理器安装
@@ -43,7 +50,7 @@ comp_version() {
   local bin=$1
   case "$bin" in
     spark-store) _spark_version; return ;;
-    orca-ide|komi-store) return 0 ;; # 运行 AppImage 可能直接打开桌面应用。
+    orca-ide|komi-store|zcode) return 0 ;; # 运行 AppImage 可能直接打开桌面应用。
   esac
   has "$bin" || return 1
   case "$bin" in
@@ -102,18 +109,30 @@ _get_release() {
     "$@"
 }
 
-_install_release() (
-  local key=$1 bin=$2 version=$3 asset=$4 sha=$5 repo=$6 upstream=${7:-}
-  local tmp url mirror="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"
-  url="https://github.com/$repo/releases/download/$version/$asset"
+_install_binary() (
+  local key=$1 bin=$2 version=$3 asset=$4 sha=$5 member=$6
+  shift 6
+  local tmp executable
   mkdir -p "$HOME/.local/bin" || return 1
   tmp=$(mktemp -d "$HOME/.local/bin/.lqd.XXXXXXXX") || return 1
   trap 'rm -rf "$tmp"' EXIT
-  _get_release "$tmp/$asset" "$key" "$version" "$sha" \
-    "$upstream" "${mirror:+${mirror%/}/$url}" "$url" || return 1
-  chmod 755 "$tmp/$asset" &&
-    mv -f "$tmp/$asset" "$HOME/.local/bin/$bin"
+  executable="$tmp/$asset"
+  _get_release "$executable" "$key" "$version" "$sha" "$@" || return 1
+  if [ -n "$member" ]; then
+    tar -xOzf "$executable" "$member" > "$tmp/$member" || return 1
+    executable="$tmp/$member"
+  fi
+  chmod 755 "$executable" &&
+    mv -f "$executable" "$HOME/.local/bin/$bin"
 )
+
+_install_release() {
+  local key=$1 bin=$2 version=$3 asset=$4 sha=$5 repo=$6 upstream=${7:-}
+  local url="https://github.com/$repo/releases/download/$version/$asset"
+  local mirror="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"
+  _install_binary "$key" "$bin" "$version" "$asset" "$sha" '' \
+    "$upstream" "${mirror:+${mirror%/}/$url}" "$url"
+}
 
 _install_orca() {
   local asset sha
@@ -134,6 +153,64 @@ _install_magpie() {
   esac
   _install_release magpie magpie "$version" "$asset" "$sha" yetone/magpie-releases \
     "https://usemagpie.ai/files/$version/$asset"
+}
+
+_install_hermes_agent() (
+  local version=v0.23.6 commit=a6d60eda2aa6d0bf59189a79647ca8e35600a141
+  local sha=8d965a522cc93defb2690c3928591fb0a2a8b85e8ed727efe385cf868a89068a
+  local url="https://raw.githubusercontent.com/NousResearch/hermes-agent/$version/scripts/install.sh"
+  local mirror="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"
+  local repo=https://cnb.cool/hermesagent-cn/hermes-agent-cn-mirror.git
+  local tmp mirror_commit
+  tmp=$(mktemp -d) || return 1
+  trap 'rm -rf "$tmp"' EXIT
+  _get_release "$tmp/install.sh" hermes-agent "$version" "$sha" \
+    "${mirror:+${mirror%/}/$url}" "$url" || return 1
+
+  if [ -z "${HERMES_REPO_URL:-}" ] && has git; then
+    mirror_commit=$(GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=8 \
+      ls-remote "$repo" "refs/tags/$version^{}" 2>/dev/null | awk 'NR == 1 {print $1}')
+    if [ "$mirror_commit" = "$commit" ]; then
+      export HERMES_REPO_URL="$repo"
+    fi
+  fi
+  HERMES_WEB_BUILD_LIGHT="${HERMES_WEB_BUILD_LIGHT:-1}" \
+    bash "$tmp/install.sh" --commit "$commit" --non-interactive --skip-browser --skip-computer-use
+)
+
+_install_zcode() {
+  local version=4.1.2 arch sha asset
+  case "$LQD_ARCH" in
+    amd64) arch=x64; sha=50b4ef19ddc6dde1936a27be52810441b07c225ef3bd3c05e790ca399a5d7568 ;;
+    arm64) arch=arm64; sha=62630cbe10b4d3fbe4319ad2072ff9da1492af0a17dc452a710d7480f5fd05d4 ;;
+    *) err "ZCode 暂无适用于 $LQD_ARCH 的 Linux AppImage"; return 1 ;;
+  esac
+  if [ "$LQD_LIBC" = musl ]; then
+    err "ZCode 的 Linux AppImage 需要 glibc"
+    return 1
+  fi
+  asset="ZCode-$version-linux-$arch.AppImage"
+  _install_binary zcode zcode "$version" "$asset" "$sha" '' \
+    "https://cdn-zcode.z.ai/zcode/electron/releases/$version/linux-$arch/$asset"
+}
+
+_install_antigravity() {
+  local version=1.5.25 build=4542227695927296 suffix='' platform asset sha
+  if [ "$LQD_LIBC" = musl ]; then suffix=_musl; fi
+  # 先按 Google 清单验证 SHA-512，再记录产物的 SHA-256。
+  case "$LQD_ARCH$suffix" in
+    amd64) platform=linux-x64; asset=cli_linux_x64.tar.gz
+      sha=1b46028b579c9e14ddff352caa5d921a4e9c6bd81cdfa936ab4c48ec5c217210 ;;
+    arm64) platform=linux-arm; asset=cli_linux_arm64.tar.gz
+      sha=b0b2245872d8d1663d62567ecb8c58138c92597aca8ebaabcdfa30b03bfb9115 ;;
+    amd64_musl) platform=linux-x64-musl; asset=cli_linux_x64_musl.tar.gz
+      sha=e8f5894f3bc78d8139da53113110761cd3426aa85362f4e68d8c1b9991df9a9f ;;
+    arm64_musl) platform=linux-arm-musl; asset=cli_linux_arm64_musl.tar.gz
+      sha=85683f699b605ee5a1866b9e762e1f58bbe692e2cf46db9fcb5a0d7ae3397917 ;;
+    *) err "Antigravity 暂无适用于 $LQD_ARCH 的 Linux CLI"; return 1 ;;
+  esac
+  _install_binary antigravity agy "$version" "$asset" "$sha" antigravity \
+    "https://storage.googleapis.com/antigravity-public/antigravity-cli/$version-$build/$platform/$asset"
 }
 
 _install_komi_store() {
@@ -171,12 +248,17 @@ _node_ready() {
   has npm && has node || return 1
   local major minor rest
   IFS=. read -r major minor rest <<< "$(node --version 2>/dev/null)"
-  [[ ${major#v} =~ ^[0-9]+$ && $minor =~ ^[0-9]+$ ]] &&
-    (( ${major#v} > 22 || (${major#v} == 22 && minor >= 19) ))
+  [[ ${major#v} =~ ^[0-9]+$ && $minor =~ ^[0-9]+$ ]] || return 1
+  major=${major#v}
+  case "${1:-}" in
+    openclaw) (( (major == 24 && minor >= 16) || (major == 26 && minor >= 1) || major > 26 )) ;;
+    dsh)      (( major > 24 || (major == 24 && minor >= 9) )) ;;
+    *)        (( major > 22 || (major == 22 && minor >= 19) )) ;;
+  esac
 }
 
 _install_node_tar() (
-  local arch base tmp sums sha asset
+  local arch base tmp sums sha asset channel="${1:-latest-v24.x}"
   case "$LQD_ARCH" in
     amd64) arch=x64 ;;
     arm64) arch=arm64 ;;
@@ -185,7 +267,7 @@ _install_node_tar() (
   base="${LQD_NODE_MIRROR:-https://npmmirror.com/mirrors/node}"
   tmp=$(mktemp -d) || return 1
   trap 'rm -rf "$tmp"' EXIT
-  sums=$(_download "${base%/}/latest-v24.x/SHASUMS256.txt") || return 1
+  sums=$(_download "${base%/}/$channel/SHASUMS256.txt") || return 1
   read -r sha asset <<< "$(printf '%s\n' "$sums" | awk -v arch="$arch" '$2 ~ ("^node-v24\\.[0-9]+\\.[0-9]+-linux-" arch "\\.tar\\.gz$") {print $1, $2; exit}')"
   [ -n "$asset" ] || { err "Node.js 镜像缺少 $arch 校验记录"; return 1; }
   local version="${asset%-linux-*}"
@@ -196,16 +278,22 @@ _install_node_tar() (
 )
 
 _install_node() {
-  _node_ready && return 0
+  local bin="${1:-}" channel='' requirement='22.19 或更新版本'
+  _node_ready "$bin" && return 0
+  case "$bin" in
+    # 镜像的 latest-v24.x 别名可能落后于 npm 包的 engines 要求。
+    openclaw) channel=v24.23.0; requirement='24.16–24.x 或 26.1 及以上' ;;
+    dsh)      channel=v24.23.0; requirement='24.9 或更新版本' ;;
+  esac
   step "安装 Node.js LTS"
   if [ "$LQD_LIBC" = "musl" ] || [ "$LQD_PM" = "apk" ]; then
     pm_install nodejs npm || return 1
   else
-    _install_node_tar || return 1
+    _install_node_tar "$channel" || return 1
     export PATH="$HOME/.local/node/bin:$PATH"
     info "Node.js 已安装到 ~/.local/node/bin，请将该目录加入 PATH"
   fi
-  _node_ready || { err "npm Agent CLI 需要 Node.js 22.19 或更新版本以及 npm"; return 1; }
+  _node_ready "$bin" || { err "此组件需要 Node.js $requirement 以及 npm"; return 1; }
 }
 
 _install_python() {
@@ -303,12 +391,23 @@ _install_system_pkg() {
 }
 
 _install_npm() {
-  local pkg=$1 bin=$2
-  _install_node || return 1
+  local pkg=$1 bin=$2 allow='' script_config
+  local -a script_args=()
+  _install_node "$bin" || return 1
+  case "$bin" in
+    openclaw) allow=openclaw,esbuild,protobufjs ;;
+    dsh)      allow=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs ;;
+    grok)     allow=@xai-official/grok ;;
+  esac
+  # 新版 npm 需要显式允许全局安装脚本，旧版不识别该选项。
+  if [ -n "$allow" ] && script_config=$(npm config get allow-scripts 2>/dev/null) &&
+     [ "$script_config" != undefined ]; then
+    script_args=(--allow-scripts="$allow")
+  fi
   step "npm 安装 $pkg"
   local prefix="$HOME/.local"
   export npm_config_registry="${LQD_NPM_REGISTRY:-${npm_config_registry:-https://registry.npmmirror.com}}"
-  npm install -g --prefix "$prefix" "$pkg" 2>&1 | tail -3 || return 1
+  npm install -g --prefix "$prefix" "${script_args[@]}" "$pkg" 2>&1 | tail -3 || return 1
   if [ -x "$prefix/bin/$bin" ]; then
     case ":$PATH:" in
       *":$prefix/bin:"*) ;;
@@ -356,6 +455,9 @@ install_one() {
     docker) _install_docker; rc=$? ;;
     orca)   _install_orca; rc=$? ;;
     magpie) _install_magpie; rc=$? ;;
+    hermes-agent) _install_hermes_agent; rc=$? ;;
+    zcode) _install_zcode; rc=$? ;;
+    antigravity) _install_antigravity; rc=$? ;;
     komi-store) _install_komi_store; rc=$? ;;
     spark-store) _install_spark_store; rc=$? ;;
     git|build-essential) _install_system_pkg "$key"; rc=$? ;;

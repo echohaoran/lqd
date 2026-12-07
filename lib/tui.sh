@@ -99,7 +99,7 @@ _tui_draw() {
     if [ "$kind" != "$last_kind" ]; then
       last_kind=$kind
       case "$kind" in
-        agent) kind_label="AI AGENT CLI" ;;
+        agent) kind_label="AI AGENT" ;;
         store) kind_label="应用商店" ;;
         dev)   kind_label="开发环境" ;;
         tool)  kind_label="基础工具" ;;
@@ -117,9 +117,8 @@ _tui_draw() {
       check="${C_RED}[✓]${C_RESET}"
     fi
 
-    # 名称补到 14 列
     local padded
-    padded=$(printf '%-14s' "$key")
+    padded=$(printf '%-18s' "$key")
     if [ "$kind" = store ]; then desc=$name; fi
 
     if [ "$i" -eq "$TUI_CURSOR" ]; then

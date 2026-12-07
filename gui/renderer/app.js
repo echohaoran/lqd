@@ -15,7 +15,7 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 
 const KIND_LABEL = {
-  agent: 'AI AGENT CLI',
+  agent: 'AI AGENT',
   store: '应用商店',
   dev: '开发环境',
   tool: '基础工具',
