@@ -6,6 +6,9 @@ const state = {
   system: null,
   mirror: 'aliyun',
   busy: false,
+  mirrorBusy: false,
+  mirrorResults: new Map(),
+  bestMirror: '',
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -112,7 +115,7 @@ function renderComponents() {
 function updateInstallButton() {
   const n = state.selected.size;
   const btn = $('#installBtn');
-  btn.disabled = n === 0 || state.busy;
+  btn.disabled = n === 0 || state.busy || state.mirrorBusy;
   btn.textContent = state.busy ? '安装中…' : n ? `开始安装（${n}）` : '开始安装';
   $('#hint').textContent = state.busy
     ? '正在执行，请勿关闭窗口'
@@ -143,7 +146,7 @@ function classify(ev) {
 
 async function doInstall() {
   const keys = [...state.selected];
-  if (!keys.length || state.busy) return;
+  if (!keys.length || state.busy || state.mirrorBusy) return;
 
   const ok = await window.lqd.confirm({
     title: '确认安装',
@@ -156,31 +159,35 @@ async function doInstall() {
   renderComponents();
   $('#log').textContent = '';
 
-  // 累计每个组件的最终状态
-  const steps = new Map();
   const off = window.lqd.onEvent((ev) => {
-    if (ev.type === 'step' && ev.status) {
-      steps.set(ev.message, ev.status);
-    }
     if (ev.message) appendLog('#log', ev.message, classify(ev));
   });
 
-  // 有系统级组件时走提权路径。
-  const needsPriv = keys.some((k) => ['node', 'python', 'git', 'docker', 'build-essential', 'go'].includes(k));
-  const runner = needsPriv && state.system && !state.system.isRoot
-    ? window.lqd.runPrivileged
-    : window.lqd.run;
-
-  const res = await runner(['install', ...keys]);
-  off();
-
-  if (res.stderr) appendLog('#log', res.stderr.trim(), 'line-warn');
-  appendLog('#log', '', '');
-  if (res.code === 0) {
-    appendLog('#log', '全部安装完成', 'line-ok');
-  } else {
-    appendLog('#log', `安装结束，有组件未成功（退出码 ${res.code}）`, 'line-err');
+  const nodeUsesPackageManager = state.system?.packageManager === 'apk' || state.system?.libc === 'musl';
+  const systemKeys = ['python', 'git', 'docker', 'build-essential'];
+  if (nodeUsesPackageManager) systemKeys.push('node');
+  const toInstall = new Set(keys);
+  if (nodeUsesPackageManager && state.components.some((c) => c.needsNode && toInstall.has(c.key))) {
+    if (!state.components.find((c) => c.key === 'node')?.installed) toInstall.add('node');
   }
+  const privileged = state.system?.isRoot === false ? window.lqd.runPrivileged : window.lqd.run;
+  const system = [...toInstall].filter((key) => systemKeys.includes(key));
+  const user = [...toInstall].filter((key) => !systemKeys.includes(key));
+  let failed = false;
+  try {
+    for (const [group, run] of [[system, privileged], [user, window.lqd.run]]) {
+      if (!group.length) continue;
+      const { code, stderr } = await run(['install', ...group]);
+      if (stderr) appendLog('#log', stderr.trim(), 'line-warn');
+      if (code !== 0) failed = true;
+    }
+  } catch (error) {
+    failed = true;
+    appendLog('#log', error.message, 'line-err');
+  } finally {
+    off();
+  }
+  appendLog('#log', failed ? '安装结束，有组件未成功' : '全部安装完成', failed ? 'line-err' : 'line-ok');
 
   state.busy = false;
   state.selected.clear();
@@ -192,41 +199,56 @@ function renderMirrors() {
   const grid = $('#mirrorGrid');
   grid.textContent = '';
   for (const m of MIRRORS) {
-    const card = el('div', 'mirror');
+    const card = el('button', 'mirror');
+    card.type = 'button';
+    card.disabled = state.mirrorBusy;
     if (m.key === state.mirror) card.classList.add('selected');
     card.dataset.key = m.key;
     card.appendChild(el('div', 'mname', m.name));
     card.appendChild(el('div', 'mhost', m.host));
-    const lat = el('div', 'mlat', '');
+    const ms = state.mirrorResults.get(m.key);
+    const label = ms === null ? '不可用' : ms === undefined ? '' : `${ms}ms`;
+    const lat = el('div', 'mlat', m.key === state.bestMirror ? `${label} · 最快` : label);
     card.appendChild(lat);
     card.addEventListener('click', () => {
       state.mirror = m.key;
       $$('.mirror').forEach((c) => c.classList.toggle('selected', c.dataset.key === m.key));
-      $('#applyMirrorBtn').disabled = false;
+      $('#applyMirrorBtn').disabled = state.mirrorResults.get(m.key) === null;
     });
     grid.appendChild(card);
   }
-  $('#applyMirrorBtn').disabled = true;
+  $('#applyMirrorBtn').disabled = state.mirrorBusy || state.mirrorResults.get(state.mirror) === null;
+  $('#probeBtn').disabled = state.mirrorBusy;
+  updateInstallButton();
 }
 
 async function applyMirror() {
   const m = MIRRORS.find((x) => x.key === state.mirror);
-  if (!m) return;
+  if (!m || state.mirrorBusy || state.busy) return;
   const ok = await window.lqd.confirm({
     title: '确认换源',
     message: `将把包管理器切换到「${m.name}」。\n\n会先备份现有配置；验证失败会自动回滚。`,
   });
   if (!ok) return;
 
+  state.mirrorBusy = true;
+  renderMirrors();
   $('#mirrorLog').textContent = '';
   const off = window.lqd.onEvent((ev) => {
     if (ev.message) appendLog('#mirrorLog', ev.message, classify(ev));
   });
   const runner = state.system && !state.system.isRoot ? window.lqd.runPrivileged : window.lqd.run;
-  const res = await runner(['mirror', state.mirror]);
-  off();
-  if (res.code === 0) appendLog('#mirrorLog', '换源完成', 'line-ok');
-  else appendLog('#mirrorLog', `换源失败（退出码 ${res.code}）`, 'line-err');
+  try {
+    const res = await runner(['mirror', m.key]);
+    if (res.stderr) appendLog('#mirrorLog', res.stderr.trim(), 'line-warn');
+    if (res.code !== 0) appendLog('#mirrorLog', `换源失败（退出码 ${res.code}）`, 'line-err');
+  } catch (error) {
+    appendLog('#mirrorLog', error.message, 'line-err');
+  } finally {
+    off();
+    state.mirrorBusy = false;
+    renderMirrors();
+  }
 }
 
 async function runDoctor() {
@@ -269,33 +291,31 @@ function bind() {
   });
 
   $('#probeBtn').addEventListener('click', async () => {
-    $('#probeBtn').disabled = true;
+    if (state.mirrorBusy || state.busy) return;
+    state.mirrorBusy = true;
+    renderMirrors();
     $('#probeBtn').textContent = '测速中…';
-    // 直接跑 auto 换源的演练，从日志里取最快镜像
-    let best = null;
+    $('#mirrorLog').textContent = '';
     const off = window.lqd.onEvent((ev) => {
-      const m = /最快镜像：(.+?)（(\d+)ms）/.exec(ev.message || '');
-      if (m) best = { name: m[1], ms: m[2] };
+      if (ev.message) appendLog('#mirrorLog', ev.message, classify(ev));
     });
-    await window.lqd.run(['mirror', '--auto', '--dry-run']);
-    off();
-    if (best) {
-      // 按名称反查 key
-      const hit = MIRRORS.find((x) => best.name.includes(x.name));
-      if (hit) {
-        state.mirror = hit.key;
-        renderMirrors();
-        const card = $(`.mirror[data-key="${hit.key}"]`);
-        if (card) {
-          card.classList.add('selected');
-          const lat = card.querySelector('.mlat');
-          if (lat) lat.textContent = `${best.ms}ms · 最快`;
-        }
-        $('#applyMirrorBtn').disabled = false;
+    try {
+      const { events, stderr } = await window.lqd.run(['mirror', '--test']);
+      const probe = events.find((ev) => ev.type === 'result' && ev.id === 'mirror-probe')?.data;
+      if (probe) {
+        state.mirrorResults = new Map(probe.mirrors.map((m) => [m.key, m.latencyMs]));
+        state.bestMirror = probe.best;
+        if (probe.best) state.mirror = probe.best;
       }
+      if (stderr) appendLog('#mirrorLog', stderr.trim(), 'line-warn');
+    } catch (error) {
+      appendLog('#mirrorLog', error.message, 'line-err');
+    } finally {
+      off();
+      state.mirrorBusy = false;
+      $('#probeBtn').textContent = '测试延迟';
+      renderMirrors();
     }
-    $('#probeBtn').disabled = false;
-    $('#probeBtn').textContent = '自动测速';
   });
 
   $$('.tab').forEach((tab) => {

@@ -146,7 +146,7 @@ detect_system() {
   command -v sudo >/dev/null 2>&1 && LQD_HAS_SUDO=1
   command -v systemctl >/dev/null 2>&1 && LQD_HAS_SYSTEMD=1
   if command -v ldd >/dev/null 2>&1; then
-    LQD_LIBC=$(ldd --version 2>/dev/null | head -1)
+    LQD_LIBC=$(ldd --version 2>&1 | head -1)
     case "$LQD_LIBC" in *musl*) LQD_LIBC=musl ;; esac
   fi
 }
@@ -181,7 +181,7 @@ priv() {
 # 包管理器统一封装
 pm_update() {
   case "$LQD_PM" in
-    apt)    priv apt-get update -qq ;;
+    apt)    priv apt-get -o APT::Update::Error-Mode=any update -qq ;;
     dnf)    priv dnf makecache -q ;;
     yum)    priv yum makecache -q ;;
     pacman) priv pacman -Sy --noconfirm ;;

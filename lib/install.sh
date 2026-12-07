@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # LQD 安装模块：AI Agent CLI 与开发环境。
 #
-# 所有安装都先检测，已存在则跳过。npm 装失败时退回用户级前缀。
+# 所有安装都先检测，已存在则跳过。npm 使用用户级前缀。
 
 # 组件清单：key|名称|类型|说明|包名|可执行文件|是否需要node|手动命令
 LQD_COMPONENTS='
@@ -9,7 +9,9 @@ opencode|OpenCode|agent|开源终端编码 Agent，支持多模型与本地模�
 pi|Pi Agent|agent|Pi 编码 Agent，可接自定义网关|@earendil-works/pi-coding-agent|pi|1|npm i -g @earendil-works/pi-coding-agent
 codex|Codex CLI|agent|OpenAI Codex 命令行 Agent|@openai/codex|codex|1|npm i -g @openai/codex
 claude|Claude Code|agent|Anthropic Claude Code 命令行 Agent|@anthropic-ai/claude-code|claude|1|npm i -g @anthropic-ai/claude-code
-node|Node.js LTS|dev|JavaScript 运行时，Agent CLI 的依赖||node|0|通过 NodeSource 或 nvm 安装
+orca|Orca|agent|AI Agent 工作区与桌面终端||orca-ide|0|下载 Orca Linux AppImage
+magpie|Magpie|agent|模型网关与 AI Agent 工具（CLI）||magpie|0|下载 Magpie Linux CLI
+node|Node.js LTS|dev|JavaScript 运行时，npm Agent CLI 的依赖||node|0|通过 Node.js 镜像或发行版包管理器安装
 python|Python 3|dev|Python 3 与 pip、venv||python3|0|apt install python3 python3-pip python3-venv
 rust|Rust|dev|Rust 工具链（rustup + cargo）||cargo|0|curl https://sh.rustup.rs -sSf | sh -s -- -y
 go|Go|dev|Go 语言工具链||go|0|下载官方 tarball 解压到 ~/.local
@@ -36,38 +38,122 @@ comp_version() {
     node)   node --version 2>/dev/null ;;
     python3) python3 --version 2>/dev/null ;;
     go)     go version 2>/dev/null | awk '{print $3}' ;;
+    orca-ide) return 0 ;; # 运行 AppImage 可能直接打开桌面应用。
     *)      "$bin" --version 2>/dev/null | head -1 ;;
   esac
 }
 
 comp_installed() {
   local bin
+  [ "$1" != "node" ] || { _node_ready; return; }
   bin=$(comp_field "$1" 6)
-  [ -n "$bin" ] && has "$bin"
+  [ -n "$bin" ] && { has "$bin" || [ -x "$HOME/.local/bin/$bin" ]; }
 }
 
 # ---------- 各组件安装 ----------
 
-_install_node() {
-  if has node; then return 0; fi
-  step "安装 Node.js LTS"
-  case "$LQD_PM" in
-    apt)
-      # NodeSource 脚本需要 root
-      if [ "$LQD_IS_ROOT" = "1" ]; then
-        curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - || return 1
-      else
-        curl -fsSL https://deb.nodesource.com/setup_lts.x | priv bash - || return 1
-      fi
-      pm_install nodejs || return 1
-      ;;
-    dnf|yum) pm_install nodejs npm || return 1 ;;
-    pacman)  pm_install nodejs npm || return 1 ;;
-    apk)     pm_install nodejs npm || return 1 ;;
-    zypper)  pm_install nodejs npm || return 1 ;;
-    *) err "包管理器不支持 Node.js 安装"; return 1 ;;
+_download() {
+  curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 8 --max-time 600 "$@"
+}
+
+_verify_sha256() {
+  local actual
+  actual=$(sha256sum "$1") || return 1
+  [ "${actual%% *}" = "$2" ]
+}
+
+_get_verified() {
+  local output=$1 sha=$2 source
+  shift 2
+  for source in "$@"; do
+    [ -n "$source" ] || continue
+    case "$source" in
+      https://*) _download -o "$output" "$source" || continue ;;
+      *) [ -f "$source" ] && cp "$source" "$output" || continue ;;
+    esac
+    if _verify_sha256 "$output" "$sha"; then return 0; fi
+    warn "下载文件 SHA-256 校验失败，尝试下一个来源"
+  done
+  err "所有下载来源均未提供通过校验的文件"
+  return 1
+}
+
+_install_release() (
+  local key=$1 bin=$2 version=$3 asset=$4 sha=$5 repo=$6 upstream=${7:-}
+  local tmp url mirror="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"
+  local relative="$key/$version/$asset"
+  url="https://github.com/$repo/releases/download/$version/$asset"
+  mkdir -p "$HOME/.local/bin" || return 1
+  tmp=$(mktemp -d "$HOME/.local/bin/.lqd.XXXXXXXX") || return 1
+  trap 'rm -rf "$tmp"' EXIT
+  _get_verified "$tmp/$asset" "$sha" \
+    "${LQD_RELEASE_DIR:+${LQD_RELEASE_DIR%/}/$relative}" \
+    "${LQD_RELEASE_BASE_URL:+${LQD_RELEASE_BASE_URL%/}/$relative}" \
+    "$upstream" "${mirror:+${mirror%/}/$url}" "$url" || return 1
+  chmod 755 "$tmp/$asset" &&
+    mv -f "$tmp/$asset" "$HOME/.local/bin/$bin"
+)
+
+_install_orca() {
+  local asset sha
+  case "$LQD_ARCH" in
+    amd64) asset=orca-linux.AppImage; sha=d3fcce252ed6c708f08bcd057f45a2e14e00b375461fab5f389b7ff20694b053 ;;
+    arm64) asset=orca-linux-arm64.AppImage; sha=bec7273b279b51d3df6e095027e3ed1f245a90bcd149a5c55a953ad4f4a3aae0 ;;
+    *) err "Orca 暂无适用于 $LQD_ARCH 的 Linux 产物"; return 1 ;;
   esac
-  has node
+  _install_release orca orca-ide v1.4.294 "$asset" "$sha" stablyai/orca
+}
+
+_install_magpie() {
+  local sha version=v0.1.5867 asset="magpie-cli-linux-$LQD_ARCH"
+  case "$LQD_ARCH" in
+    amd64) sha=03f6effec4a192a3b9c08e3c8be1ec0a89bfa618cb87c915ae4fc8240f6cd9b7 ;;
+    arm64) sha=37456e822d6ffa6d1611c999ca75e3b8d089bc21a99888de475824bcb846b9eb ;;
+    *) err "Magpie 暂无适用于 $LQD_ARCH 的 Linux 产物"; return 1 ;;
+  esac
+  _install_release magpie magpie "$version" "$asset" "$sha" yetone/magpie-releases \
+    "https://usemagpie.ai/files/$version/$asset"
+}
+
+_node_ready() {
+  has npm && has node || return 1
+  local major minor rest
+  IFS=. read -r major minor rest <<< "$(node --version 2>/dev/null)"
+  [[ ${major#v} =~ ^[0-9]+$ && $minor =~ ^[0-9]+$ ]] &&
+    (( ${major#v} > 22 || (${major#v} == 22 && minor >= 19) ))
+}
+
+_install_node_tar() (
+  local arch base tmp sums sha asset
+  case "$LQD_ARCH" in
+    amd64) arch=x64 ;;
+    arm64) arch=arm64 ;;
+    *) err "Node.js 镜像暂无适用于 $LQD_ARCH 的 Linux 产物"; return 1 ;;
+  esac
+  base="${LQD_NODE_MIRROR:-https://npmmirror.com/mirrors/node}"
+  tmp=$(mktemp -d) || return 1
+  trap 'rm -rf "$tmp"' EXIT
+  sums=$(_download "${base%/}/latest-v24.x/SHASUMS256.txt") || return 1
+  read -r sha asset <<< "$(printf '%s\n' "$sums" | awk -v arch="$arch" '$2 ~ ("^node-v24\\.[0-9]+\\.[0-9]+-linux-" arch "\\.tar\\.gz$") {print $1, $2; exit}')"
+  [ -n "$asset" ] || { err "Node.js 镜像缺少 $arch 校验记录"; return 1; }
+  local version="${asset%-linux-*}"
+  _get_verified "$tmp/$asset" "$sha" "${base%/}/${version#node-}/$asset" || return 1
+  tar -xzf "$tmp/$asset" -C "$tmp" &&
+    mkdir -p "$HOME/.local/node" &&
+    cp -Rp "$tmp/${asset%.tar.gz}/." "$HOME/.local/node/"
+)
+
+_install_node() {
+  _node_ready && return 0
+  step "安装 Node.js LTS"
+  if [ "$LQD_LIBC" = "musl" ] || [ "$LQD_PM" = "apk" ]; then
+    pm_install nodejs npm || return 1
+  else
+    _install_node_tar || return 1
+    export PATH="$HOME/.local/node/bin:$PATH"
+    info "Node.js 已安装到 ~/.local/node/bin，请将该目录加入 PATH"
+  fi
+  _node_ready || { err "npm Agent CLI 需要 Node.js 22.19 或更新版本以及 npm"; return 1; }
 }
 
 _install_python() {
@@ -88,8 +174,24 @@ _install_rust() {
   if has cargo; then return 0; fi
   step "安装 Rust"
   if ! has curl; then err "需要 curl"; return 1; fi
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-    sh -s -- -y --no-modify-path || return 1
+  (
+    local arch libc=gnu base tmp url sha
+    case "$LQD_ARCH" in
+      amd64) arch=x86_64 ;;
+      arm64) arch=aarch64 ;;
+      *) err "Rust 暂无适用于 $LQD_ARCH 的镜像安装器"; return 1 ;;
+    esac
+    if [ "$LQD_LIBC" = "musl" ] || [ "$LQD_PM" = "apk" ]; then libc=musl; fi
+    base="${RUSTUP_DIST_SERVER:-https://mirrors.ustc.edu.cn/rust-static}"
+    url="${base%/}/rustup/dist/$arch-unknown-linux-$libc/rustup-init"
+    tmp=$(mktemp -d) || return 1
+    trap 'rm -rf "$tmp"' EXIT
+    sha=$(_download "$url.sha256") || return 1
+    _get_verified "$tmp/rustup-init" "${sha%% *}" "$url" &&
+      chmod +x "$tmp/rustup-init" &&
+      RUSTUP_DIST_SERVER="$base" RUSTUP_UPDATE_ROOT="${RUSTUP_UPDATE_ROOT:-${base%/}/rustup}" \
+        "$tmp/rustup-init" -y --no-modify-path
+  ) || return 1
   # 加入当前会话 PATH
   [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
   export PATH="$HOME/.cargo/bin:$PATH"
@@ -100,15 +202,20 @@ _install_rust() {
 _install_go() {
   if has go; then return 0; fi
   step "安装 Go"
-  local ver=1.23.4 arch=amd64
-  [ "$LQD_ARCH" = "arm64" ] && arch=arm64
-  local url="https://go.dev/dl/go${ver}.linux-${arch}.tar.gz"
-  local tmp
-  tmp=$(mktemp -d) || return 1
-  curl -fsSL -o "$tmp/go.tgz" "$url" || { rm -rf "$tmp"; return 1; }
-  mkdir -p "$HOME/.local" || { rm -rf "$tmp"; return 1; }
-  tar -xzf "$tmp/go.tgz" -C "$HOME/.local" || { rm -rf "$tmp"; return 1; }
-  rm -rf "$tmp"
+  local sha asset="go1.23.4.linux-${LQD_ARCH}.tar.gz"
+  case "$LQD_ARCH" in
+    amd64) sha=6924efde5de86fe277676e929dc9917d466efa02fb934197bc2eba35d5680971 ;;
+    arm64) sha=16e5017863a7f6071363782b1b8042eb12c6ca4f4cd71528b2123f0a1275b13e ;;
+    *) err "Go 暂无适用于 $LQD_ARCH 的镜像产物"; return 1 ;;
+  esac
+  (
+    local tmp base="${LQD_GO_MIRROR:-https://mirrors.aliyun.com/golang}"
+    tmp=$(mktemp -d) || return 1
+    trap 'rm -rf "$tmp"' EXIT
+    _get_verified "$tmp/$asset" "$sha" "${base%/}/$asset" "https://go.dev/dl/$asset" &&
+      mkdir -p "$HOME/.local" &&
+      tar -xzf "$tmp/$asset" -C "$HOME/.local"
+  ) || return 1
   export PATH="$HOME/.local/go/bin:$PATH"
   info "Go 已解压到 ~/.local/go，请把 ~/.local/go/bin 加入 PATH"
   has go
@@ -117,41 +224,39 @@ _install_go() {
 _install_docker() {
   if has docker; then return 0; fi
   step "安装 Docker"
-  local script='curl -fsSL https://get.docker.com | sh'
-  if [ "$LQD_IS_ROOT" = "1" ]; then
-    bash -c "$script" || return 1
-  else
-    priv bash -c "$script" || return 1
-  fi
+  (
+    local tmp source="${LQD_DOCKER_INSTALLER:-https://get.docker.com}"
+    tmp=$(mktemp -d) || return 1
+    trap 'rm -rf "$tmp"' EXIT
+    case "$source" in
+      https://*) _download -o "$tmp/docker-install.sh" "$source" || return 1 ;;
+      *) cp "$source" "$tmp/docker-install.sh" || return 1 ;;
+    esac
+    priv sh "$tmp/docker-install.sh" --mirror Aliyun
+  ) || return 1
   has docker
 }
 
 _install_system_pkg() {
   local key=$1
   step "安装 $key"
-  case "$LQD_PM" in
-    apt) pm_install "$key" ;;
-    dnf|yum) pm_install "$key" ;;
-    pacman) pm_install "$key" ;;
-    apk) pm_install "$key" ;;
-    zypper) pm_install "$key" ;;
-    *) return 1 ;;
-  esac
+  if [ "$key" = "build-essential" ]; then
+    case "$LQD_PM" in
+      dnf|yum|zypper) pm_install gcc gcc-c++ make; return ;;
+      pacman) pm_install base-devel; return ;;
+      apk) pm_install build-base; return ;;
+    esac
+  fi
+  pm_install "$key"
 }
 
 _install_npm() {
   local pkg=$1 bin=$2
-  if ! has npm; then
-    _install_node || { err "npm 不可用，无法安装 $bin"; return 1; }
-  fi
+  _install_node || return 1
   step "npm 安装 $pkg"
-  if npm install -g "$pkg" 2>&1 | tail -3; then
-    has "$bin" && return 0
-  fi
-  # 权限不足时退回用户级前缀
   local prefix="$HOME/.local"
-  warn "全局安装失败，尝试用户级安装到 $prefix"
-  npm install -g --prefix "$prefix" "$pkg" 2>&1 | tail -3
+  export npm_config_registry="${LQD_NPM_REGISTRY:-${npm_config_registry:-https://registry.npmmirror.com}}"
+  npm install -g --prefix "$prefix" "$pkg" 2>&1 | tail -3 || return 1
   if [ -x "$prefix/bin/$bin" ]; then
     case ":$PATH:" in
       *":$prefix/bin:"*) ;;
@@ -180,7 +285,7 @@ install_one() {
   if comp_installed "$key"; then
     local v
     v=$(comp_version "$bin")
-    emit step skipped "$name 已安装${v:+（$v）}"
+    emit step skipped "$name 已安装${v:+ ($v)}"
     return 0
   fi
 
@@ -197,6 +302,8 @@ install_one() {
     rust)   _install_rust; rc=$? ;;
     go)     _install_go; rc=$? ;;
     docker) _install_docker; rc=$? ;;
+    orca)   _install_orca; rc=$? ;;
+    magpie) _install_magpie; rc=$? ;;
     git|build-essential) _install_system_pkg "$key"; rc=$? ;;
     *)
       if [ "$needs_node" = "1" ]; then
@@ -215,7 +322,7 @@ install_one() {
 
   local v
   v=$(comp_version "$bin")
-  ok "$name 安装完成${v:+（$v）}"
+  ok "$name 安装完成${v:+ ($v)}"
   return 0
 }
 

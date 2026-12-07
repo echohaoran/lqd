@@ -70,13 +70,15 @@ function streamLqd(args, sender, opts = {}) {
     let buf = '';
     let stderr = '';
 
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     const push = (ev) => {
       events.push(ev);
       if (sender && !sender.isDestroyed()) sender.send('lqd:event', ev);
     };
 
     child.stdout.on('data', (chunk) => {
-      buf += chunk.toString();
+      buf += chunk;
       let idx;
       while ((idx = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, idx).trim();
@@ -90,7 +92,7 @@ function streamLqd(args, sender, opts = {}) {
       }
     });
 
-    child.stderr.on('data', (c) => { stderr += c.toString(); });
+    child.stderr.on('data', (c) => { stderr += c; });
 
     child.on('close', (code) => resolve({ code, events, stderr }));
     child.on('error', (e) => resolve({ code: -1, events, stderr: String(e.message) }));
@@ -110,7 +112,8 @@ function once(args) {
       env: { ...process.env, TERM: 'dumb' },
     });
     let out = '';
-    child.stdout.on('data', (c) => { out += c.toString(); });
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (c) => { out += c; });
     child.on('close', () => {
       // 取第一条 result 事件的 data
       for (const line of out.split('\n')) {
@@ -135,7 +138,8 @@ ipcMain.handle('lqd:list', () => {
       env: { ...process.env, TERM: 'dumb' },
     });
     let out = '';
-    child.stdout.on('data', (c) => { out += c.toString(); });
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (c) => { out += c; });
     child.on('close', () => {
       try { resolve(JSON.parse(out)); } catch { resolve([]); }
     });

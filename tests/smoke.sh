@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export LQD_APT_DIR="$tmp/apt" LQD_BACKUP_DIR="$tmp/backups"
+export LQD_MIRROR_LOCK="$tmp/lock"
+mkdir -p "$LQD_APT_DIR/sources.list.d"
+fixture="$LQD_APT_DIR/sources.list.d/ubuntu.sources"
+cat > "$fixture" <<'EOF'
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu
+Suites: noble noble-updates
+Components: main restricted
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu
+Suites: noble-security
+Components: main
+
+Types: deb
+URIs: https://example.com/packages
+Suites: stable
+Components: main
+EOF
+cp "$fixture" "$tmp/original"
+
+. ./lib/core.sh
+. ./lib/mirror.sh
+. ./lib/install.sh
+LQD_OS_ID=ubuntu
+LQD_OS_FAMILY=debian
+LQD_PM=apt
+LQD_ARCH=amd64
+LQD_JSON=1
+
+curl() {
+  case "${!#}" in
+    https://mirrors.aliyun.com/ubuntu/dists/noble*/InRelease) printf '0.018' ;;
+    https://mirrors.tuna.tsinghua.edu.cn/ubuntu/dists/noble*/InRelease) printf '0.045' ;;
+    https://archive.ubuntu.com/ubuntu/dists/noble*/InRelease|https://security.ubuntu.com/ubuntu/dists/noble-security/InRelease) printf '0.009' ;;
+    *) return 22 ;;
+  esac
+}
+mirror_probe > "$tmp/probe"
+test "$LQD_MIRROR_BEST" = aliyun
+grep -q '"key":"aliyun","latencyMs":18' "$tmp/probe"
+grep -q '"key":"official","latencyMs":9' "$tmp/probe"
+grep -q '"key":"nju","latencyMs":null' "$tmp/probe"
+grep -q '"id":"mirror-probe"' "$tmp/probe"
+cmp "$fixture" "$tmp/original"
+test ! -e "$LQD_BACKUP_DIR"
+
+mirror_plan aliyun
+test "${#mirror_targets[@]}" = 1
+test "${#mirror_urls[@]}" = 3
+printf '%s\n' "${mirror_contents[0]}" | grep -q 'URIs: https://mirrors.aliyun.com/ubuntu/'
+printf '%s\n' "${mirror_contents[0]}" | grep -q 'URIs: https://example.com/packages'
+printf '%s\n' "${mirror_contents[0]}" | grep -q 'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg'
+
+# 模拟权限和刷新失败，所有写入限定在临时目录。
+priv() { "$@"; }
+pm_update() { return 1; }
+if mirror_apply aliyun > "$tmp/rollback"; then exit 1; fi
+grep -q '已回滚源配置' "$tmp/rollback"
+cmp "$fixture" "$tmp/original"
+test ! -e "$LQD_MIRROR_LOCK"
+
+(
+  mirror_plan() {
+    mirror_targets=("$tmp/new.repo")
+    mirror_contents=('[lqd-mirror]')
+  }
+  if mirror_apply aliyun > "$tmp/rollback-new"; then exit 1; fi
+  test ! -e "$tmp/new.repo"
+)
+
+pm_update() { return 0; }
+mirror_apply aliyun > "$tmp/change"
+grep -q 'URIs: https://mirrors.aliyun.com/ubuntu/' "$fixture"
+grep -q 'URIs: https://example.com/packages' "$fixture"
+mirror_plan official
+printf '%s\n' "${mirror_contents[0]}" | grep -q 'URIs: https://security.ubuntu.com/ubuntu/'
+
+test "$(comp_field orca 6)" = orca-ide
+test "$(comp_field magpie 6)" = magpie
+printf 'damaged\n' > "$tmp/bad"
+printf 'verified\n' > "$tmp/good"
+sha=$(sha256sum "$tmp/good" | awk '{print $1}')
+_get_verified "$tmp/asset" "$sha" "$tmp/bad" "$tmp/good" > "$tmp/download"
+cmp "$tmp/asset" "$tmp/good"
+if _get_verified "$tmp/asset" "$sha" "$tmp/bad" > "$tmp/rejected"; then exit 1; fi
+printf '%s\n' 'LQD smoke tests passed'

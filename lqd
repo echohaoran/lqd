@@ -2,8 +2,8 @@
 # LQD · Linux Quick Deployment
 #
 # 用法：
-#   curl -fsSL https://lqd.echohaoran.top | bash
-#   curl -fsSL https://lqd.echohaoran.top | bash -s -- install node claude
+#   ./lqd
+#   ./lqd install node claude orca magpie
 #
 # 只依赖 bash 4+ 与 curl，不需要任何额外环境。
 
@@ -50,11 +50,12 @@ usage() {
   lqd doctor                       环境体检
   lqd mirror <源>                  切换镜像源
   lqd mirror --auto                自动测速换源
+  lqd mirror --test [源]           测仓库延迟，可只测指定源
   lqd list                         列出组件
   lqd version                      显示版本
 
 组件：
-  Agent：opencode  pi  codex  claude
+  Agent：opencode  pi  codex  claude  orca  magpie
   开发：node  python  rust  go  git  docker
   工具：build-essential
 
@@ -80,6 +81,7 @@ parse_args() {
       --dry-run) LQD_DRY_RUN=1; shift ;;
       --yes|-y)  LQD_YES=1; shift ;;
       --auto)    LQD_AUTO=1; shift ;;
+      --test)    LQD_MIRROR_TEST=1; shift ;;
       --all)     LQD_ALL=1; shift ;;
       --help|-h) LQD_HELP=1; shift ;;
       --version|-v) LQD_SHOW_VERSION=1; shift ;;
@@ -195,7 +197,7 @@ EOF
     any=1
   fi
   if ! has node; then
-    warn "未检测到 Node.js，四个 Agent CLI 都依赖它"
+    warn "未检测到 Node.js，npm 分发的 Agent CLI 依赖它"
     any=1
   fi
   [ $any -eq 0 ] && info "环境已就绪"
@@ -204,6 +206,10 @@ EOF
 
 cmd_install() {
   detect_system
+  if [ "${LQD_DRY_RUN:-0}" != 1 ] && [ "$(uname -s)" != Linux ]; then
+    err "组件安装仅支持 Linux"
+    return 1
+  fi
   local -a keys=()
   if [ "${LQD_ALL:-0}" = "1" ]; then
     local key _rest
@@ -256,9 +262,15 @@ EOF
 cmd_mirror() {
   detect_system
   local key="${LQD_ARGS[0]:-aliyun}"
+  LQD_MIRROR_BEST=''
 
+  if [ "${LQD_MIRROR_TEST:-0}" = "1" ]; then
+    mirror_probe "${LQD_ARGS[0]:-}"
+    return $?
+  fi
   if [ "${LQD_AUTO:-0}" = "1" ]; then
-    key=$(mirror_auto) || return 1
+    mirror_probe || return 1
+    key=$LQD_MIRROR_BEST
   fi
 
   mirror_apply "$key"
@@ -266,6 +278,13 @@ cmd_mirror() {
 
 # ---------- 主入口 ----------
 main() {
+  local directory
+  directory="$HOME/.local/node/bin"
+  if [ -x "$directory/node" ]; then PATH="$directory:$PATH"; fi
+  for directory in "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.local/go/bin"; do
+    case ":$PATH:" in *":$directory:"*) ;; *) PATH="$PATH:$directory" ;; esac
+  done
+  export PATH
   parse_args "$@"
 
   if [ "${LQD_HELP:-0}" = "1" ]; then

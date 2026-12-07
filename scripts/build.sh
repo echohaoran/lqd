@@ -45,4 +45,4 @@ fi
 
 size=$(wc -c < "$OUT")
 lines=$(wc -l < "$OUT")
-echo "✓ 已生成 $OUT（${lines} 行，${size} 字节）"
+echo "✓ 已生成 ${OUT}（${lines} 行，${size} 字节）"

@@ -144,6 +144,7 @@ button.ghost { color: var(--muted); font-size: 12px; padding: 5px 10px; }
 .mirror {
   border: 1px solid var(--line); border-radius: 8px;
   padding: 11px 12px; cursor: pointer; background: var(--panel);
+  color: var(--ink); font: inherit; text-align: left;
 }
 .mirror:hover { border-color: #444; }
 .mirror.selected { border-color: var(--accent); background: #1a1212; }

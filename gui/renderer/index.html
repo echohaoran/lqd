@@ -48,10 +48,10 @@
 
       <div class="panel" id="panel-mirror">
         <h3>包管理器镜像源</h3>
-        <p class="desc">把系统的包管理器切到更快的镜像。改动前自动备份，验证失败会回滚。</p>
+        <p class="desc">测试当前发行版仓库的响应延迟。应用时会备份源配置，刷新失败会回滚。</p>
         <div class="mirror-grid" id="mirrorGrid"></div>
         <div class="row">
-          <button class="ghost" id="probeBtn">自动测速</button>
+          <button class="ghost" id="probeBtn">测试延迟</button>
           <button class="primary" id="applyMirrorBtn" disabled>应用所选镜像</button>
         </div>
         <div class="log small" id="mirrorLog"></div>

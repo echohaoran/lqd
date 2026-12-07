@@ -167,7 +167,7 @@ _tui_select() {
       enter)
         local count
         count=$(printf '%s' "$TUI_SELECTED" | wc -w)
-        [ "$count" -gt 0 ] && { printf '%s' "$TUI_SELECTED"; return 0; }
+        [ "$count" -gt 0 ] && return 0
         ;;
       q|esc)
         return 1
@@ -191,15 +191,14 @@ tui_run() {
   tput civis 2>/dev/null || true
   trap _tui_cleanup EXIT INT TERM
 
-  local selected
-  if selected=$(_tui_select); then
+  if _tui_select; then
     _tui_cleanup
     trap - EXIT INT TERM
     printf '\n'
-    info "开始安装：$selected"
+    info "开始安装：$TUI_SELECTED"
     printf '\n'
     # shellcheck disable=SC2086
-    install_many $selected
+    install_many $TUI_SELECTED
     local rc=$?
     printf '\n'
     if [ $rc -eq 0 ]; then

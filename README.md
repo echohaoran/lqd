@@ -1,111 +1,127 @@
 # LQD · Linux Quick Deployment
 
-一条命令装好 Linux 上的 AI Agent CLI 和开发环境。
+在 Linux 上快速安装 AI Agent、开发环境和基础工具。支持命令行、终端选单和 Electron 图形界面。
 
-**只要 bash 和 curl。** 不需要 Go、Node、Python 或任何编译环境——刚装好的系统就能跑。
+本仓库只提供镜像快速安装、环境检测和换源脚本。第三方程序的版权、License、使用条款及后续更新以原项目为准。LQD 自身的脚本与界面代码采用 [MIT License](./LICENSE)。
+
+## 快速安装
+
+从当前托管平台获取仓库并进入目录。直接运行已有脚本即可使用，也可以安装到 PATH 中。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/echohaoran/lqd/main/scripts/install.sh | bash
+./lqd install orca magpie        # 安装 Orca 桌面版和 Magpie CLI
+./lqd install opencode codex     # 安装 npm 分发的 Agent CLI
+bash ./scripts/install.sh        # 将 LQD 装到 ~/.local/bin
 ```
 
-然后直接运行 `lqd`。
-
-## 能做什么
-
-**装 Agent CLI**：OpenCode、Pi Agent、Codex CLI、Claude Code。四个都是 npm 包，会自动先装 Node.js。
-
-**装开发环境**：Node.js LTS、Python 3（含 pip 与 venv）、Rust（rustup）、Go、Git、Docker、编译工具链。
-
-**换包管理器镜像源**：自动识别发行版，改对应配置文件，改前备份，验证失败自动回滚。支持自动测速挑最快的站。
-
-**系统体检**：`lqd doctor` 报告发行版、架构、包管理器、libc，以及每个组件装没装、什么版本。
-
-## 三种用法
-
-### 图形界面（AppImage）
-
-从 [Releases](https://github.com/echohaoran/lqd/releases) 下载 `LQD-*.AppImage`：
+Orca 的启动命令是 `orca-ide`，Magpie 的启动命令是 `magpie`。若终端找不到命令，可将用户目录加入 PATH。
 
 ```bash
-chmod +x LQD-0.1.0-x86_64.AppImage
+export PATH="$HOME/.local/bin:$HOME/.local/node/bin:$PATH"
+```
+
+Orca 需要 Linux 图形桌面。系统缺少 AppImage 所需的 FUSE 时，可用 `APPIMAGE_EXTRACT_AND_RUN=1 orca-ide` 启动。
+
+### 发布文件
+
+从**当前托管平台**的发布页下载 `lqd.sh` 或 `LQD-*.AppImage`。单文件 CLI 可以直接运行，x64 AppImage 需要先设置执行权限。
+
+```bash
+bash ./lqd.sh install orca magpie
+chmod +x ./LQD-0.1.0-x86_64.AppImage
 ./LQD-0.1.0-x86_64.AppImage
 ```
 
-勾选组件，点安装。需要管理员权限时会弹系统提权对话框。
-
-### 终端界面（TUI）
+也可以通过安装器安装已下载的单文件，或让安装器从指定的 HTTPS 目录下载 `lqd.sh` 与 `lqd.sh.sha256`。
 
 ```bash
-lqd
+LQD_INSTALL_FILE=./lqd.sh bash ./scripts/install.sh
+LQD_DOWNLOAD_BASE_URL=https://mirror.example.com/lqd/v0.1.0 bash ./scripts/install.sh
 ```
 
-方向键移动，空格勾选，回车安装。已经装好的组件会标出来。
+将示例域名和路径替换为实际发布目录。迁移到 CNB、Gitee 等托管平台时，可原样使用仓库文件和构建脚本。将 `lqd.sh` 与 `lqd.sh.sha256` 一同上传到所选平台的发布目录即可复用下载入口。
 
-### 命令行
+## 组件与上游友链
 
-```bash
-lqd detect                      # 看系统被识别成什么
-lqd doctor                      # 体检
-lqd list                        # 列出所有组件
-lqd install node python rust    # 装指定组件
-lqd install --all               # 全装
-lqd mirror aliyun               # 换源到阿里云
-lqd mirror --auto               # 自动测速换源
-lqd mirror aliyun --dry-run     # 只看会改什么，不动手
-```
-
-所有命令都支持 `--json`，输出 NDJSON，方便脚本或图形界面解析。
-
-## 支持的发行版
-
-| 家族 | 发行版 | 包管理器 |
+| 组件 | 安装内容 | 上游项目 |
 |---|---|---|
-| Debian | Debian、Ubuntu、Mint、Pop!\_OS、Kali、Deepin、UOS | apt |
-| RHEL | RHEL、CentOS、Rocky、AlmaLinux、Fedora、openEuler、Anolis | dnf / yum |
-| Arch | Arch、Manjaro、EndeavourOS | pacman |
-| Alpine | Alpine | apk |
-| SUSE | openSUSE、SLES | zypper |
+| `opencode` | OpenCode CLI | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
+| `pi` | Pi Agent CLI | [earendil-works/pi](https://github.com/earendil-works/pi) |
+| `codex` | Codex CLI | [openai/codex](https://github.com/openai/codex) |
+| `claude` | Claude Code CLI | [anthropics/claude-code](https://github.com/anthropics/claude-code) |
+| `orca` | Orca Linux AppImage | [stablyai/orca](https://github.com/stablyai/orca) |
+| `magpie` | Magpie Linux CLI | [yetone/magpie](https://github.com/yetone/magpie) · [发布仓库](https://github.com/yetone/magpie-releases) |
 
-架构支持 `x86_64` 与 `aarch64`。识别不出发行版时，会按实际可用的包管理器兜底并给出提示。
+开发组件包括 `node`、`python`、`rust`、`go`、`git`、`docker` 和 `build-essential`。四个 npm Agent CLI 会自动准备兼容的 Node.js 和 npm。
 
-## 安全性
+### 下载来源
 
-- **换源先备份**。写到 `~/.local/share/lqd/backups`，验证不通过自动回滚。
-- **不改无关文件**。只动包管理器自己的配置文件。
-- **`--dry-run` 不写盘**。可以先看它打算改什么。
-- **不需要 root 也能装 Agent**。四个 CLI 走 npm 用户级前缀。
-- **不收集任何数据**，不联网上报。
+- npm Agent CLI 默认使用 npmmirror。glibc Linux 上的 Node.js 默认从 npmmirror 获取，Alpine 通过 apk 安装。
+- Rust 工具链默认使用中科大镜像，Go 安装包优先从阿里云镜像下载。Docker 使用上游安装器，软件包与仓库走阿里云。可用 `LQD_DOCKER_INSTALLER` 指定自备的安装器路径或 HTTPS URL。
+- Orca 和 Magpie 使用固定版本的上游 Linux 产物，支持 amd64 与 arm64。优先尝试自建镜像。默认 Orca 通过 `gh-proxy.com` 下载，Magpie 优先使用 `usemagpie.ai` 的官方分发地址。镜像下载失败时会尝试上游地址，每次都按上游 SHA-256 校验。
+- 本地预置用 `LQD_RELEASE_DIR=./assets`，HTTPS 镜像用 `LQD_RELEASE_BASE_URL`。保留以下目录层级。`LQD_GITHUB_MIRROR` 可替换 GitHub 下载代理，设为空串可跳过代理。
 
-## 项目结构
-
+```text
+assets/
+├── orca/v1.4.294/
+│   ├── orca-linux.AppImage
+│   └── orca-linux-arm64.AppImage
+└── magpie/v0.1.5867/
+    ├── magpie-cli-linux-amd64
+    └── magpie-cli-linux-arm64
 ```
-lqd                  主入口，命令解析与调度
-lib/core.sh          输出、系统检测、包管理器抽象
-lib/mirror.sh        换源
-lib/install.sh       组件安装
-lib/tui.sh           终端界面
-scripts/build.sh     把上面合并成单文件 dist/lqd.sh
-scripts/install.sh   安装器
-gui/                 Electron 图形界面
-```
-
-开发时直接跑 `./lqd`。发布时 `./scripts/build.sh` 生成自包含的 `dist/lqd.sh`。
-
-## 开发
 
 ```bash
-git clone https://github.com/echohaoran/lqd
-cd lqd
-./lqd detect        # 直接跑
-./scripts/build.sh  # 生成单文件
-bash -n lqd lib/*.sh  # 语法检查
-
-# GUI
-cd gui && npm install && npx electron .
+LQD_RELEASE_DIR=./assets ./lqd install orca magpie
 ```
 
-推送 tag 会自动检查、测试三个发行版、构建 AppImage 并发到 Releases。
+npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_NODE_MIRROR`、`RUSTUP_DIST_SERVER` 与 `RUSTUP_UPDATE_ROOT`、`LQD_GO_MIRROR` 覆盖。LQD 优先使用国内镜像，具体可达性取决于当地网络与镜像状态。
 
-## 许可
+## 检测与换源
 
-MIT
+```bash
+./lqd                            # 方向键移动，空格勾选，回车安装
+./lqd detect                     # 查看发行版、架构和包管理器
+./lqd doctor                     # 查看组件安装状态
+./lqd list                       # 列出组件
+./lqd mirror --test              # 测试各源的实际仓库响应延迟
+./lqd mirror aliyun --test       # 只测阿里云
+./lqd mirror --auto --dry-run    # 测速后预览换源路径
+./lqd mirror --auto              # 选择最快可用镜像并换源
+./lqd mirror aliyun              # 测试指定镜像后换源
+```
+
+测速请求当前发行版的仓库元数据，按每个候选源中响应最慢的端点排序。超时或 HTTP 失败的镜像会标为不可用。官方源参与测速对照。`--test` 和 `--dry-run` 均可使用 `--json`，GUI 也会展示每个镜像的延迟并选中最快可用候选。
+
+换源前备份到 `~/.local/share/lqd/backups`。刷新失败时恢复原有文件并清理本次新建的配置。APT 处理 `.list` 和 `.sources` 中识别出的发行版源，保留第三方源和签名设置。
+
+| 发行版或家族 | 包管理器 | 换源范围 |
+|---|---|---|
+| Debian、Ubuntu 及衍生版本 | apt | 当前配置中的 Debian / Ubuntu 基础仓库 |
+| Rocky、AlmaLinux、CentOS Stream 9+、Fedora | dnf / yum | 适配镜像的附加仓库，保留现有仓库配置 |
+| Arch Linux、EndeavourOS | pacman | x86_64 的基础镜像列表 |
+| Alpine | apk | 当前稳定版本的 `main` 与 `community` |
+| openSUSE Leap | zypper | x86_64 的 OSS 附加仓库 |
+
+系统检测也识别其他同家族发行版。系统软件包的可用性由发行版和已配置的软件源决定。
+
+## 开发与构建
+
+```bash
+./scripts/build.sh               # 生成 dist/lqd.sh
+bash ./tests/smoke.sh             # 验证测速、回滚与下载校验
+```
+
+GUI 开发使用仓库里的 CLI。打包前将构建产物复制到 `gui/build/lqd.sh`。
+
+```bash
+cp ./dist/lqd.sh ./gui/build/lqd.sh
+cd ./gui
+export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+export ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/
+npm ci --registry=https://registry.npmmirror.com
+npm start                        # 开发调试
+npm run dist                     # 构建 Linux x64 AppImage
+```
+
+[GitHub Actions 工作流](./.github/workflows/build.yml) 在 Ubuntu 22.04、24.04 和 Debian 12 容器中测试 CLI，并构建 AppImage。其他托管平台可直接复用以上相对路径命令。

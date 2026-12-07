@@ -1,255 +1,252 @@
 #!/usr/bin/env bash
-# LQD 换源模块：按发行版切换包管理器镜像。
-#
-# 原则：
-#  1. 只改包管理器自己的配置文件。
-#  2. 写入前备份，验证失败自动回滚。
-#  3. 默认不启用，用户显式选择。
+# 测速与换源使用同一份源配置计划。
 
 LQD_BACKUP_DIR="${LQD_BACKUP_DIR:-$HOME/.local/share/lqd/backups}"
-
-# 镜像站列表：key|名称|域名
-LQD_MIRRORS='
-aliyun|阿里云|mirrors.aliyun.com
+LQD_MIRRORS='aliyun|阿里云|mirrors.aliyun.com
 tuna|清华 TUNA|mirrors.tuna.tsinghua.edu.cn
 ustc|中科大 USTC|mirrors.ustc.edu.cn
 huawei|华为云|mirrors.huaweicloud.com
 tencent|腾讯云|mirrors.cloud.tencent.com
 nju|南京大学|mirrors.nju.edu.cn
-official|官方源|
-'
+official|官方源|'
 
-mirror_host() {
-  local key=$1
-  printf '%s\n' "$LQD_MIRRORS" | while IFS='|' read -r k _ h; do
-    [ "$k" = "$key" ] && { printf '%s' "$h"; return 0; }
-  done
+mirror_targets=()
+mirror_contents=()
+mirror_urls=()
+
+# APT: 保留软件包范围、签名选项、第三方源和发行版代号。
+_apt_mirror() {
+  LQD_AWK_MIRRORS="$LQD_MIRRORS" awk -v host="$1" -v arch="$LQD_ARCH" -v mode="$2" '
+    BEGIN {
+      n = split(ENVIRON["LQD_AWK_MIRRORS"], rows, "\n")
+      for (i = 1; i <= n; i++) {
+        split(rows[i], fields, "|"); mirrors[fields[3]] = 1
+      }
+      RS = ""; FS = "\n"
+    }
+    function new_uri(uri, suite, parts, server, root, dest) {
+      if (uri !~ /^https?:\/\//) return ""
+      split(uri, parts, "/"); server = parts[3]; root = parts[4]
+      if (parts[5] != "" || root == "") return ""
+      if (server ~ /(^|\.)archive\.ubuntu\.com$/ || server == "security.ubuntu.com" || server == "ports.ubuntu.com" || mirrors[server]) {
+        if (root == "ubuntu" || root == "ubuntu-ports") {
+          if (arch == "arm64" || root == "ubuntu-ports") {
+            root = "ubuntu-ports"; dest = "ports.ubuntu.com"
+          } else { dest = suite ~ /-security$/ ? "security.ubuntu.com" : "archive.ubuntu.com" }
+        }
+      }
+      if ((server == "deb.debian.org" || server == "security.debian.org" || server == "ftp.debian.org" || server ~ /^ftp\.[a-z]+\.debian\.org$/ || mirrors[server]) && (root == "debian" || root == "debian-security")) {
+        dest = "deb.debian.org"
+      }
+      if (dest == "") return ""
+      return "https://" (host == "" ? dest : host) "/" root "/"
+    }
+    function metadata(uri, suite) {
+      if (uri != "" && suite ~ /^[A-Za-z0-9._-]+$/ && !seen[uri suite]++) print uri "dists/" suite "/InRelease"
+    }
+    {
+      enabled = 1; suites = ""
+      for (i = 1; i <= NF; i++) {
+        if ($i ~ /^[Ee]nabled:[[:space:]]*[Nn][Oo][[:space:]]*$/) enabled = 0
+        if ($i ~ /^[Ss]uites:[[:space:]]*/) { suites = $i; sub(/^[^:]+:[[:space:]]*/, "", suites) }
+      }
+      count = split(suites, suite_list, /[[:space:]]+/)
+      if (NR > 1 && mode == "rewrite") print ""
+      for (i = 1; i <= NF; i++) {
+        line = $i
+        if (enabled && line ~ /^[[:space:]]*deb(-src)?[[:space:]]+/) {
+          if (match(line, /https?:\/\/[^[:space:]]+[[:space:]]+[A-Za-z0-9._-]+/)) {
+            old = substr(line, RSTART, RLENGTH); split(old, words, /[[:space:]]+/)
+            updated = new_uri(words[1], words[2]); start = RSTART
+            if (mode == "probe") metadata(updated, words[2])
+            else if (updated != "") line = substr(line, 1, start - 1) updated substr(line, start + length(words[1]))
+          }
+        }
+        if (enabled && count && line ~ /^[Uu][Rr][Ii][Ss]:[[:space:]]*/) {
+          split(line, words, /[[:space:]]+/); line = words[1]
+          for (j = 2; j in words; j++) {
+            updated = new_uri(words[j], suites)
+            if (mode == "probe") for (k = 1; k <= count; k++) metadata(updated, suite_list[k])
+            line = line " " (updated == "" ? words[j] : updated)
+          }
+        }
+        if (mode == "rewrite") print line
+      }
+    }
+  ' "$3"
 }
 
-mirror_name() {
-  local key=$1
-  printf '%s\n' "$LQD_MIRRORS" | while IFS='|' read -r k n _; do
-    [ "$k" = "$key" ] && { printf '%s' "$n"; return 0; }
-  done
-}
+mirror_plan() {
+  local key=$1 host='' file urls url root version arch repo base family="${LQD_OS_FAMILY:-}"
+  local apt_dir="${LQD_APT_DIR:-/etc/apt}"
+  mirror_targets=(); mirror_contents=(); mirror_urls=()
+  while IFS='|' read -r id _ domain; do
+    if [ "$id" = "$key" ]; then host=$domain; break; fi
+  done <<< "$LQD_MIRRORS"
+  [ "$key" = official ] || [ -n "$host" ] || return 1
 
-mirror_exists() {
-  local key=$1
-  printf '%s\n' "$LQD_MIRRORS" | awk -F'|' -v k="$key" '$1==k{f=1} END{exit !f}'
-}
-
-# 测速：返回毫秒数，不可达返回空
-mirror_latency() {
-  local host=$1
-  [ -z "$host" ] && { echo ""; return; }
-  local t
-  t=$(curl -sS -o /dev/null --max-time 5 -w '%{time_total}' "https://${host}/" 2>/dev/null) || { echo ""; return; }
-  awk -v t="$t" 'BEGIN{printf "%d", t*1000}'
-}
-
-# 自动挑选最快镜像
-mirror_auto() {
-  step "测速挑选最快镜像站"
-  local best_key="" best_ms=999999 k n h ms
-  while IFS='|' read -r k n h; do
-    [ -z "$k" ] && continue
-    [ "$k" = "official" ] && continue
-    ms=$(mirror_latency "$h")
-    if [ -z "$ms" ]; then
-      info "$n：不可达"
-      continue
-    fi
-    info "$n：${ms}ms"
-    if [ "$ms" -lt "$best_ms" ]; then
-      best_ms=$ms
-      best_key=$k
-    fi
-  done <<EOF
-$LQD_MIRRORS
-EOF
-
-  if [ -z "$best_key" ]; then
-    err "所有镜像站均不可达"
-    return 1
-  fi
-  ok "最快镜像：$(mirror_name "$best_key")（${best_ms}ms）"
-  printf '%s' "$best_key"
-}
-
-# 生成 apt sources 内容
-_apt_sources() {
-  local host=$1 proto=$2 suite=$3 ubuntu_like=$4
-  if [ "$ubuntu_like" = "1" ]; then
-    printf 'deb %s://%s/ubuntu/ %s main restricted universe multiverse\n' "$proto" "$host" "$suite"
-    printf 'deb %s://%s/ubuntu/ %s-updates main restricted universe multiverse\n' "$proto" "$host" "$suite"
-    printf 'deb %s://%s/ubuntu/ %s-backports main restricted universe multiverse\n' "$proto" "$host" "$suite"
-    printf 'deb %s://%s/ubuntu/ %s-security main restricted universe multiverse\n' "$proto" "$host" "$suite"
-  else
-    printf 'deb %s://%s/debian/ %s main contrib non-free non-free-firmware\n' "$proto" "$host" "$suite"
-    printf 'deb %s://%s/debian/ %s-updates main contrib non-free non-free-firmware\n' "$proto" "$host" "$suite"
-    printf 'deb %s://%s/debian-security/ %s-security main contrib non-free non-free-firmware\n' "$proto" "$host" "$suite"
-  fi
-}
-
-# 应用换源。返回 0 成功。
-mirror_apply() {
-  local key=$1
-  mirror_exists "$key" || { err "未知镜像站：$key"; return 1; }
-
-  local host
-  host=$(mirror_host "$key")
-  local proto=https
-
-  # official 用发行版默认地址
-  if [ "$key" = "official" ]; then
-    case "$LQD_OS_FAMILY" in
-      debian)
-        case " $LQD_OS_ID " in
-          *" ubuntu "*|*" linuxmint "*|*" pop "*) host=archive.ubuntu.com ;;
-          *) host=deb.debian.org ;;
-        esac ;;
-      *) host="" ;;
-    esac
-  fi
-
-  local name
-  name=$(mirror_name "$key")
-
-  local -a targets=()
-  local -a contents=()
-
-  case "$LQD_OS_FAMILY" in
+  case "$family" in
     debian)
-      local ubuntu_like=0 suite="$LQD_OS_CODENAME"
-      case " $LQD_OS_ID $LQD_ID_LIKE " in
-        *" ubuntu "*|*" linuxmint "*|*" pop "*|*" elementary "*|*" zorin "*|*" neon "*) ubuntu_like=1 ;;
-      esac
-      [ -z "$suite" ] && { [ "$ubuntu_like" = 1 ] && suite=noble || suite=bookworm; }
-
-      targets+=("/etc/apt/sources.list")
-      contents+=("$(_apt_sources "$host" "$proto" "$suite" "$ubuntu_like")")
-      ;;
-
-    rhel)
-      local ver="${LQD_OS_VERSION:-9}"
-      local content=""
-      for repo in BaseOS AppStream extras; do
-        content+="[$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')]
-name=$repo
-baseurl=${proto}://${host}/${LQD_OS_ID}/${ver}/os/\$basearch/
-enabled=1
-gpgcheck=1
-
-"
+      for file in "$apt_dir/sources.list" "$apt_dir"/sources.list.d/*.list "$apt_dir"/sources.list.d/*.sources; do
+        [ -r "$file" ] || continue
+        urls=$(_apt_mirror "$host" probe "$file") || return 1
+        [ -n "$urls" ] || continue
+        mirror_targets+=("$file")
+        mirror_contents+=("$(_apt_mirror "$host" rewrite "$file")")
+        while IFS= read -r url; do
+          case " ${mirror_urls[*]} " in *" $url "*) continue ;; esac
+          mirror_urls+=("$url")
+        done <<< "$urls"
       done
-      targets+=("/etc/yum.repos.d/lqd-mirror.repo")
-      contents+=("$content")
       ;;
-
     arch)
-      targets+=("/etc/pacman.d/mirrorlist")
-      contents+=("Server = ${proto}://${host}/archlinux/\$repo/os/\$arch
-")
+      case "$LQD_OS_ID" in
+        arch|endeavouros) ;;
+        *) return 1 ;;
+      esac
+      [ "$LQD_ARCH" = amd64 ] || return 1
+      root="https://${host:-geo.mirror.pkgbuild.com}/archlinux"
+      [ -n "$host" ] || root=https://geo.mirror.pkgbuild.com
+      mirror_targets+=("/etc/pacman.d/mirrorlist")
+      mirror_contents+=("Server = $root/\$repo/os/\$arch")
+      mirror_urls+=("$root/core/os/x86_64/core.db")
       ;;
-
     alpine)
-      targets+=("/etc/apk/repositories")
-      contents+=("${proto}://${host}/alpine/v3.20/main
-${proto}://${host}/alpine/v3.20/community
-")
+      version=$(printf '%s' "$LQD_OS_VERSION" | awk -F. 'NF >= 2 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ {print "v" $1 "." $2}')
+      [ -n "$version" ] || return 1
+      case "$LQD_ARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) return 1 ;; esac
+      root="https://${host:-dl-cdn.alpinelinux.org}/alpine/$version"
+      mirror_targets+=("/etc/apk/repositories")
+      mirror_contents+=("$root/main"$'\n'"$root/community")
+      mirror_urls+=("$root/main/$arch/APKINDEX.tar.gz" "$root/community/$arch/APKINDEX.tar.gz")
       ;;
-
+    rhel)
+      [ -n "$host" ] || return 1
+      case "$LQD_ARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) return 1 ;; esac
+      version="${LQD_OS_VERSION%%.*}"
+      [ -n "$version" ] || return 1
+      case "$LQD_OS_ID" in
+        rocky|almalinux) root="$LQD_OS_ID/$version" ;;
+        centos) [ "$version" -ge 9 ] || return 1; root="centos-stream/$version-stream" ;;
+        fedora) root="fedora/linux/releases/$version" ;;
+        *) return 1 ;;
+      esac
+      local content=''
+      local repos=(BaseOS AppStream)
+      [ "$LQD_OS_ID" != fedora ] || repos=(Everything)
+      for repo in "${repos[@]}"; do
+        base="https://$host/$root/$repo/$arch/os"
+        mirror_urls+=("$base/repodata/repomd.xml")
+        content+="[lqd-$repo]"$'\n'"name=LQD $repo"$'\n'"baseurl=$base/"$'\n'"enabled=1"$'\n'"gpgcheck=1"$'\n\n'
+      done
+      mirror_targets+=("/etc/yum.repos.d/lqd-mirror.repo")
+      mirror_contents+=("$content")
+      ;;
     suse)
-      targets+=("/etc/zypp/repos.d/lqd-mirror.repo")
-      contents+=("[lqd-mirror]
-name=lqd mirror
-enabled=1
-autorefresh=1
-baseurl=${proto}://${host}/distribution/leap/\$releasever/repo/oss/
-type=rpm-md
-")
+      [ -n "$host" ] && [ "$LQD_OS_ID" = opensuse-leap ] && [ "$LQD_ARCH" = amd64 ] || return 1
+      root="https://$host/distribution/leap/$LQD_OS_VERSION/repo/oss"
+      mirror_urls+=("$root/repodata/repomd.xml")
+      mirror_targets+=("/etc/zypp/repos.d/lqd-mirror.repo")
+      mirror_contents+=("[lqd-mirror]"$'\n'"name=LQD mirror"$'\n'"enabled=1"$'\n'"autorefresh=1"$'\n'"baseurl=$root/"$'\n'"type=rpm-md")
       ;;
-
-    *)
-      err "无法识别发行版，未做任何修改"
-      return 1 ;;
   esac
+  [ "${#mirror_urls[@]}" -gt 0 ]
+}
 
-  # dry-run 只显示
-  if [ "${LQD_DRY_RUN:-0}" = "1" ]; then
-    info "镜像站：$name（${host:-发行版默认}）"
-    local i=0
-    while [ $i -lt ${#targets[@]} ]; do
-      info "将写入 ${targets[$i]}"
-      i=$((i + 1))
-    done
-    info "（演练）未做任何修改"
+# 每个源的所有元数据均可达才参与比较，分数取响应最慢的端点。
+mirror_latency() {
+  local url seconds ms worst=0
+  for url in "$@"; do
+    seconds=$(LC_ALL=C curl -fsSLI -o /dev/null --proto '=https' --proto-redir '=https' \
+      --connect-timeout 3 --max-time 5 -w '%{time_total}' "$url" 2>/dev/null) || return 1
+    ms=$(LC_ALL=C awk -v t="$seconds" 'BEGIN {if (t !~ /^[0-9]+([.][0-9]+)?$/) exit 1; printf "%d", t * 1000 + 0.5}') || return 1
+    if [ "$ms" -gt "$worst" ]; then worst=$ms; fi
+  done
+  printf '%s' "$worst"
+}
+
+mirror_probe() {
+  local selected=${1:-} key name host ms lowest=999999 best_ms=null found=0 json='' comma=''
+  LQD_MIRROR_BEST=''
+  step "测速当前发行版的仓库元数据"
+  while IFS='|' read -r key name host; do
+    [ -z "$selected" ] || [ "$key" = "$selected" ] || continue
+    found=1
+    if ! mirror_plan "$key"; then
+      ms=null
+      info "$name：没有适配的仓库"
+    elif ms=$(mirror_latency "${mirror_urls[@]}"); then
+      info "$name：${ms}ms"
+      if { [ "$key" != official ] || [ "$selected" = official ]; } && [ "$ms" -lt "$lowest" ]; then
+        LQD_MIRROR_BEST=$key; lowest=$ms; best_ms=$ms
+      fi
+    else
+      ms=null
+      info "$name：仓库不可达"
+    fi
+    json+="$comma{\"key\":\"$key\",\"latencyMs\":$ms}"
+    comma=,
+  done <<< "$LQD_MIRRORS"
+  result mirror-probe "{\"mirrors\":[$json],\"best\":\"$LQD_MIRROR_BEST\",\"latencyMs\":$best_ms}"
+  if [ "$found" = 0 ]; then err "未知镜像站：$selected"; return 1; fi
+  if [ -z "$LQD_MIRROR_BEST" ]; then err "没有可用的候选镜像"; return 1; fi
+  ok "推荐镜像：$LQD_MIRROR_BEST (${best_ms}ms)"
+}
+
+mirror_apply() (
+  local key=$1 i path backup_dir last_written=-1
+  local lock="${LQD_MIRROR_LOCK:-/run/lock/lqd-mirror}"
+  mirror_plan "$key" || { err "镜像 $key 未知，或当前源配置暂无适配方案"; return 1; }
+  if [ "${LQD_DRY_RUN:-0}" = 1 ]; then
+    for path in "${mirror_targets[@]}"; do info "将写入 $path"; done
     return 0
   fi
+  if [ "${LQD_MIRROR_BEST:-}" != "$key" ]; then
+    mirror_probe "$key" || return 1
+  fi
+  priv mkdir -p "$(dirname "$lock")" &&
+    priv mkdir "$lock" || { err "无法获取换源锁：$lock"; return 1; }
+  trap 'priv rmdir "$lock" >/dev/null' EXIT
+  trap 'if [ "$last_written" -ge 0 ]; then _mirror_restore "$backup_dir" "$last_written"; fi; exit 1' INT TERM
+  mirror_plan "$key" || return 1
 
-  # 备份
-  step "备份现有源配置"
   mkdir -p "$LQD_BACKUP_DIR" || { err "无法创建备份目录"; return 1; }
-  local stamp
-  stamp=$(date +%Y%m%d-%H%M%S)
-  local -a backups=()
-  local i=0
-  while [ $i -lt ${#targets[@]} ]; do
-    local t=${targets[$i]}
-    if [ -r "$t" ]; then
-      local b="$LQD_BACKUP_DIR/${stamp}-$(printf '%s' "$t" | tr '/' '_')"
-      if cp -p "$t" "$b" 2>/dev/null || priv cp -p "$t" "$b"; then
-        backups+=("$t:$b")
-      else
-        err "备份 $t 失败"
-        return 1
-      fi
+  backup_dir=$(mktemp -d "$LQD_BACKUP_DIR/mirror.XXXXXXXX") || return 1
+  for i in "${!mirror_targets[@]}"; do
+    path=${mirror_targets[i]}
+    last_written=$i
+    if [ -e "$path" ] || [ -L "$path" ]; then
+      cp -p "$path" "$backup_dir/$i" 2>/dev/null || priv cp -p "$path" "$backup_dir/$i" || return 1
     fi
-    i=$((i + 1))
   done
-  ok "已备份 ${#backups[@]} 个文件"
+  info "备份：$backup_dir"
 
-  # 写入
-  step "写入 $name 源"
-  i=0
-  while [ $i -lt ${#targets[@]} ]; do
-    local t=${targets[$i]} c=${contents[$i]}
-    local dir
-    dir=$(dirname "$t")
-    if [ ! -d "$dir" ]; then
-      priv mkdir -p "$dir" || { err "创建 $dir 失败"; _restore "${backups[@]}"; return 1; }
-    fi
-    if printf '%s' "$c" > "$t" 2>/dev/null || printf '%s' "$c" | priv tee "$t" >/dev/null; then
-      :
-    else
-      err "写入 $t 失败"
-      _restore "${backups[@]}"
+  for i in "${!mirror_targets[@]}"; do
+    path=${mirror_targets[i]}
+    if ! printf '%s\n' "${mirror_contents[i]}" | priv tee "$path" >/dev/null; then
+      err "写入 $path 失败"
+      _mirror_restore "$backup_dir" "$i"
       return 1
     fi
-    i=$((i + 1))
   done
-  ok "已写入"
-
-  # 验证
-  step "验证新源可用"
   if ! pm_update; then
-    err "新源验证失败，正在回滚"
-    _restore "${backups[@]}"
-    warn "已回滚到原配置"
+    err "刷新软件包索引失败"
+    _mirror_restore "$backup_dir" "$i"
     return 1
   fi
-  ok "新源可用"
-  ok "换源完成：$name"
-  return 0
-}
+  last_written=-1
+  ok "换源完成：$key"
+)
 
-_restore() {
-  local entry path bak
-  for entry in "$@"; do
-    path=${entry%%:*}
-    bak=${entry#*:}
-    if [ -r "$bak" ]; then
-      cp -p "$bak" "$path" 2>/dev/null || priv cp -p "$bak" "$path" || err "恢复 $path 失败"
+_mirror_restore() {
+  local backup_dir=$1 last=$2 i path failed=0
+  for ((i = last; i >= 0; i--)); do
+    path=${mirror_targets[i]}
+    if [ -f "$backup_dir/$i" ]; then
+      priv cp -p "$backup_dir/$i" "$path" || failed=1
+    else
+      priv rm -f -- "$path" || failed=1
     fi
   done
+  if [ "$failed" = 0 ]; then warn "已回滚源配置"; else err "回滚失败，请检查备份目录 $backup_dir"; fi
 }

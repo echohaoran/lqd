@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# LQD 安装脚本：curl -fsSL https://lqd.echohaoran.top/install.sh | bash
+# 从当前检出目录或调用者指定的发布目录安装 LQD。
 #
 # 只做一件事：把 lqd 装到本机，然后交给你。
 # 不换源、不改系统配置、不需要 root（默认装到 ~/.local/bin）。
 
 set -euo pipefail
 
-REPO="${LQD_REPO:-echohaoran/lqd}"
-VERSION="${LQD_VERSION:-latest}"
 BIN_DIR="${LQD_BIN_DIR:-$HOME/.local/bin}"
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -29,41 +27,42 @@ case "$(uname -s)" in
   *) die "LQD 只支持 Linux" ;;
 esac
 
-for c in curl; do
-  command -v "$c" >/dev/null 2>&1 || die "缺少 $c，请先安装"
-done
-
 OS_NAME="未知发行版"
 [ -r /etc/os-release ] && { . /etc/os-release; OS_NAME="${PRETTY_NAME:-${NAME:-未知发行版}}"; }
 say "${DIM}系统：${OFF}${OS_NAME}"
 
-# --- 下载地址 ---
-if [ "$VERSION" = "latest" ]; then
-  URL="https://github.com/${REPO}/releases/latest/download/lqd.sh"
-else
-  URL="https://github.com/${REPO}/releases/download/${VERSION}/lqd.sh"
-fi
-
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-say "${DIM}下载：${OFF}${URL}"
-if ! curl -fsSL --connect-timeout 15 --retry 2 -o "$TMP/lqd.sh" "$URL"; then
-  die "下载失败。可从 https://github.com/${REPO}/releases 手动下载 lqd.sh"
+ROOT=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fi
 
-# --- 校验 ---
-if curl -fsSL --connect-timeout 10 -o "$TMP/lqd.sh.sha256" "${URL}.sha256" 2>/dev/null; then
+if [ -n "${LQD_INSTALL_FILE:-}" ]; then
+  cp "$LQD_INSTALL_FILE" "$TMP/lqd.sh"
+elif [ -n "${LQD_DOWNLOAD_BASE_URL:-}" ]; then
+  URL="${LQD_DOWNLOAD_BASE_URL%/}/lqd.sh"
+  case "$URL" in https://*) ;; *) die "LQD_DOWNLOAD_BASE_URL 必须使用 HTTPS" ;; esac
+  say "${DIM}下载：${OFF}${URL}"
+  curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 \
+    -o "$TMP/lqd.sh" "$URL" || die "下载 LQD 失败"
+  curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 \
+    -o "$TMP/lqd.sh.sha256" "$URL.sha256" || die "下载校验文件失败"
   EXPECT="$(awk '{print $1}' "$TMP/lqd.sh.sha256")"
   ACTUAL="$(sha256sum "$TMP/lqd.sh" | awk '{print $1}')"
   [ "$EXPECT" = "$ACTUAL" ] || die "校验失败：文件与发布的校验和不一致"
   ok "校验通过"
+elif [ -n "$ROOT" ] && [ -x "$ROOT/scripts/build.sh" ] && [ -f "$ROOT/lqd" ]; then
+  "$ROOT/scripts/build.sh"
+  cp "$ROOT/dist/lqd.sh" "$TMP/lqd.sh"
 else
-  warn "未找到校验文件，跳过完整性校验"
+  die "请在 LQD 仓库中运行脚本，或设置 LQD_DOWNLOAD_BASE_URL / LQD_INSTALL_FILE"
 fi
 
 # --- 安装 ---
-if [ "$(id -u)" -eq 0 ] && [ -w /usr/local/bin ]; then
+bash -n "$TMP/lqd.sh" || die "LQD 脚本语法校验失败"
+if [ -z "${LQD_BIN_DIR:-}" ] && [ "$(id -u)" -eq 0 ] && [ -w /usr/local/bin ]; then
   BIN_DIR=/usr/local/bin
 fi
 mkdir -p "$BIN_DIR"
@@ -86,5 +85,7 @@ printf '\n'
 say "下一步："
 say "  lqd                                  打开交互界面"
 say "  lqd install node opencode claude      安装组件"
+say "  lqd install orca magpie              安装 Orca 与 Magpie"
+say "  lqd mirror --test                     测试镜像延迟"
 say "  lqd mirror --auto                     自动换源"
 printf '\n'
