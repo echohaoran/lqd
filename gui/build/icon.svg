@@ -1,12 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
   <title id="title">&gt;LQD</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #prompt { animation: prompt-pulse 3.6s ease-in-out infinite; }
+      @keyframes prompt-pulse {
+        0%, 65%, 100% { opacity: 1; }
+        82% { opacity: .5; }
+      }
+    }
+  </style>
   <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="#18181c" stroke="#51515a" stroke-width="3"/>
   <path d="M3 19h58" stroke="#51515a" stroke-width="2"/>
   <circle cx="11" cy="11" r="2" fill="#ff635b"/>
   <circle cx="18" cy="11" r="2" fill="#8d8b94"/>
   <circle cx="25" cy="11" r="2" fill="#8d8b94"/>
   <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m8.5 31 6 7-6 7" stroke="#ff635b"/>
+    <path id="prompt" d="m8.5 31 6 7-6 7" stroke="#ff635b"/>
     <g stroke="#f7f5f2">
       <path d="M21 30v16h7.5"/>
       <rect x="33" y="30" width="9" height="16" rx="4.5"/>

@@ -8,7 +8,8 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - [Electron 主进程](../gui/main.js) 通过 JSON 调用 CLI。GUI 将系统软件包的提权安装与当前用户的应用安装分开执行。
 - [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[GitHub Actions](../.github/workflows/build.yml) 测试三个 Linux 容器并构建 x64 AppImage，`v*` 标签触发 Release。
 - [静态首页](../site/index.html)由 [`scripts/build-pages.sh`](../scripts/build-pages.sh)打包到 `dist/pages`。[Pages 部署工作流](../.github/workflows/pages.yml)注入站点地址和最新正式版产物链接，首页同时提供同站构建的 CLI 和校验文件。
-- README、首页和 favicon 共用[终端 Logo](../gui/build/icon.svg)。修改 SVG 后，在仓库根目录运行 `rsvg-convert -w 512 -h 512 -o gui/build/icon.png gui/build/icon.svg`，同步桌面安装包的图标。
+- README、首页和 favicon 共用[终端 Logo](../gui/build/icon.svg)，支持 SVG 动画的界面会让提示符缓慢变亮和变暗。修改 Logo 外观后，在仓库根目录运行 `rsvg-convert -w 512 -h 512 -o gui/build/icon.png gui/build/icon.svg`，同步桌面安装包的图标。
+- 动态演示由原始 PNG 截图生成。安装 FFmpeg 后运行 `python3 ./scripts/build-demos.py` 可重新生成 GIF。替换原图后需要按新布局核对脚本中的演示区域。首页为启用了减少动态效果的访客提供静态截图。
 - Orca 和 Magpie 使用固定版本和上游 SHA-256。预置文件和自建镜像的目录结构见 [README](../README.md#下载来源)。
 - Hermes Agent 用官方安装脚本与固定上游提交，Git 优先走同提交的 CNB 镜像。OpenClaw、DeepSeek Harness 和 Grok Build 走 npm 镜像。ZCode 和 Google Antigravity CLI 复用支持预置文件和镜像的校验下载流程。
 - 应用商店包含 Komi 的 amd64 AppImage 和星火的 amd64、arm64 `.deb`。Komi 安装到用户目录，星火通过 APT 安装并通过 `dpkg-query` 检测状态。两者复用预置文件、自建镜像和 SHA-256 校验。
