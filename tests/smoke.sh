@@ -86,6 +86,30 @@ printf '%s\n' "${mirror_contents[0]}" | grep -q 'URIs: https://security.ubuntu.c
 
 test "$(comp_field orca 6)" = orca-ide
 test "$(comp_field magpie 6)" = magpie
+test "$(comp_field komi-store 2)" = 'Komi应用商店-Github开源应用推荐'
+test "$(comp_field spark-store 2)" = '星火应用商店-常见国内应用推荐'
+(
+  dpkg-query() { printf 'config-files\t5.3.6\n'; }
+  if comp_installed spark-store; then exit 1; fi
+  dpkg-query() { printf 'installed\t5.3.6\n'; }
+  comp_installed spark-store
+  test "$(comp_version spark-store)" = 5.3.6
+)
+(
+  _get_release() {
+    test "$2" = spark-store && test "$3" = 5.3.6 &&
+      test "$5" = "https://gitee.com/spark-store-project/spark-store/releases/download/5.3.6/spark-store_5.3.6_arm64.deb" &&
+      touch "$1"
+  }
+  pm_install() {
+    test -f "$1" && test "${1##*/}" = spark-store_5.3.6_arm64.deb
+  }
+  LQD_ARCH=arm64
+  _install_spark_store
+  if _install_komi_store > "$tmp/komi-unsupported"; then exit 1; fi
+  LQD_PM=dnf
+  if _install_spark_store > "$tmp/spark-unsupported"; then exit 1; fi
+)
 printf 'damaged\n' > "$tmp/bad"
 printf 'verified\n' > "$tmp/good"
 sha=$(sha256sum "$tmp/good" | awk '{print $1}')

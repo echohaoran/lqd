@@ -77,6 +77,9 @@ _tui_draw() {
   local i=0 line key name kind desc installed
   local out=""
   local kind_label last_kind=""
+  # 给页头、页脚和分组标题预留空间。
+  local visible=$((TUI_ROWS - 11)) first=0
+  if [ "$TUI_CURSOR" -ge "$visible" ]; then first=$((TUI_CURSOR - visible + 1)); fi
 
   out+=$'\033[H'  # 回到左上
   out+="${C_BOLD} LQD · Linux Quick Deployment${C_RESET}"$'\033[K\n'
@@ -86,12 +89,18 @@ _tui_draw() {
   out+=$'\033[K\n'
 
   for line in "${TUI_KEYS[@]}"; do
+    if [ "$i" -lt "$first" ]; then
+      i=$((i + 1))
+      continue
+    fi
+    if [ "$i" -ge $((first + visible)) ]; then break; fi
     IFS='|' read -r key name kind desc installed <<< "$line"
 
     if [ "$kind" != "$last_kind" ]; then
       last_kind=$kind
       case "$kind" in
         agent) kind_label="AI AGENT CLI" ;;
+        store) kind_label="应用商店" ;;
         dev)   kind_label="开发环境" ;;
         tool)  kind_label="基础工具" ;;
         *)     kind_label=$kind ;;
@@ -111,6 +120,7 @@ _tui_draw() {
     # 名称补到 14 列
     local padded
     padded=$(printf '%-14s' "$key")
+    if [ "$kind" = store ]; then desc=$name; fi
 
     if [ "$i" -eq "$TUI_CURSOR" ]; then
       out+="${cursor}${check} ${C_BOLD}${padded}${C_RESET}${C_DIM}${desc}${C_RESET}"$'\033[K\n'

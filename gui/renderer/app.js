@@ -16,6 +16,7 @@ const $$ = (sel) => [...document.querySelectorAll(sel)];
 
 const KIND_LABEL = {
   agent: 'AI AGENT CLI',
+  store: '应用商店',
   dev: '开发环境',
   tool: '基础工具',
 };
@@ -148,9 +149,10 @@ async function doInstall() {
   const keys = [...state.selected];
   if (!keys.length || state.busy || state.mirrorBusy) return;
 
+  const names = state.components.filter((c) => state.selected.has(c.key)).map((c) => c.name);
   const ok = await window.lqd.confirm({
     title: '确认安装',
-    message: `将安装：${keys.join(', ')}\n\n系统级组件可能需要管理员权限。`,
+    message: `将安装：${names.join('、')}\n\n系统级组件可能需要管理员权限。`,
   });
   if (!ok) return;
 
@@ -164,7 +166,7 @@ async function doInstall() {
   });
 
   const nodeUsesPackageManager = state.system?.packageManager === 'apk' || state.system?.libc === 'musl';
-  const systemKeys = ['python', 'git', 'docker', 'build-essential'];
+  const systemKeys = ['python', 'git', 'docker', 'build-essential', 'spark-store'];
   if (nodeUsesPackageManager) systemKeys.push('node');
   const toInstall = new Set(keys);
   if (nodeUsesPackageManager && state.components.some((c) => c.needsNode && toInstall.has(c.key))) {

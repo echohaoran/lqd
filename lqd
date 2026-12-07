@@ -56,6 +56,7 @@ usage() {
 
 组件：
   Agent：opencode  pi  codex  claude  orca  magpie
+  应用商店：komi-store  spark-store
   开发：node  python  rust  go  git  docker
   工具：build-essential
 
@@ -139,10 +140,12 @@ EOF
       last=$kind
       case "$kind" in
         agent) printf '  %sAI Agent CLI%s\n' "$C_RED" "$C_RESET" ;;
+        store) printf '  %s应用商店%s\n' "$C_RED" "$C_RESET" ;;
         dev)   printf '  %s开发环境%s\n' "$C_RED" "$C_RESET" ;;
         tool)  printf '  %s基础工具%s\n' "$C_RED" "$C_RESET" ;;
       esac
     fi
+    if [ "$kind" = store ]; then desc=$name; fi
     printf '    %-18s %s\n' "$key" "$desc"
   done <<EOF
 $LQD_COMPONENTS

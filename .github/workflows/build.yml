@@ -54,6 +54,8 @@ jobs:
           ./dist/lqd.sh list --json | tee /tmp/list.json
           grep -q '"key":"opencode"' /tmp/list.json
           grep -q '"key":"claude"' /tmp/list.json
+          grep -q '"name":"Komi应用商店-Github开源应用推荐"' /tmp/list.json
+          grep -q '"name":"星火应用商店-常见国内应用推荐"' /tmp/list.json
       - name: 体检
         run: |
           ./dist/lqd.sh doctor --json | tee /tmp/doctor.json

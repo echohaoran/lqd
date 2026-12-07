@@ -11,6 +11,8 @@ codex|Codex CLI|agent|OpenAI Codex 命令行 Agent|@openai/codex|codex|1|npm i -
 claude|Claude Code|agent|Anthropic Claude Code 命令行 Agent|@anthropic-ai/claude-code|claude|1|npm i -g @anthropic-ai/claude-code
 orca|Orca|agent|AI Agent 工作区与桌面终端||orca-ide|0|下载 Orca Linux AppImage
 magpie|Magpie|agent|模型网关与 AI Agent 工具（CLI）||magpie|0|下载 Magpie Linux CLI
+komi-store|Komi应用商店-Github开源应用推荐|store|Linux amd64 AppImage||komi-store|0|下载 Komi Store Linux AppImage
+spark-store|星火应用商店-常见国内应用推荐|store|APT 系统，支持 amd64、arm64||spark-store|0|从 Gitee 下载星火商店并用 APT 安装
 node|Node.js LTS|dev|JavaScript 运行时，npm Agent CLI 的依赖||node|0|通过 Node.js 镜像或发行版包管理器安装
 python|Python 3|dev|Python 3 与 pip、venv||python3|0|apt install python3 python3-pip python3-venv
 rust|Rust|dev|Rust 工具链（rustup + cargo）||cargo|0|curl https://sh.rustup.rs -sSf | sh -s -- -y
@@ -30,22 +32,34 @@ comp_exists() {
   printf '%s\n' "$LQD_COMPONENTS" | awk -F'|' -v k="$1" '$1==k{f=1} END{exit !f}'
 }
 
-# 组件是否已安装，返回版本号或空
+# 查询星火的包状态和版本，避免启动 GUI 或把残留配置识别为已安装。
+_spark_version() {
+  has dpkg-query || return 1
+  dpkg-query -W -f='${db:Status-Status}\t${Version}\n' spark-store 2>/dev/null |
+    awk -F '\t' '$1 == "installed" { print $2; found = 1 } END { exit !found }'
+}
+
 comp_version() {
   local bin=$1
+  case "$bin" in
+    spark-store) _spark_version; return ;;
+    orca-ide|komi-store) return 0 ;; # 运行 AppImage 可能直接打开桌面应用。
+  esac
   has "$bin" || return 1
   case "$bin" in
     node)   node --version 2>/dev/null ;;
     python3) python3 --version 2>/dev/null ;;
     go)     go version 2>/dev/null | awk '{print $3}' ;;
-    orca-ide) return 0 ;; # 运行 AppImage 可能直接打开桌面应用。
     *)      "$bin" --version 2>/dev/null | head -1 ;;
   esac
 }
 
 comp_installed() {
   local bin
-  [ "$1" != "node" ] || { _node_ready; return; }
+  case "$1" in
+    node) _node_ready; return ;;
+    spark-store) _spark_version >/dev/null; return ;;
+  esac
   bin=$(comp_field "$1" 6)
   [ -n "$bin" ] && { has "$bin" || [ -x "$HOME/.local/bin/$bin" ]; }
 }
@@ -78,17 +92,24 @@ _get_verified() {
   return 1
 }
 
+_get_release() {
+  local output=$1 key=$2 version=$3 sha=$4
+  shift 4
+  local relative="$key/$version/${output##*/}"
+  _get_verified "$output" "$sha" \
+    "${LQD_RELEASE_DIR:+${LQD_RELEASE_DIR%/}/$relative}" \
+    "${LQD_RELEASE_BASE_URL:+${LQD_RELEASE_BASE_URL%/}/$relative}" \
+    "$@"
+}
+
 _install_release() (
   local key=$1 bin=$2 version=$3 asset=$4 sha=$5 repo=$6 upstream=${7:-}
   local tmp url mirror="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"
-  local relative="$key/$version/$asset"
   url="https://github.com/$repo/releases/download/$version/$asset"
   mkdir -p "$HOME/.local/bin" || return 1
   tmp=$(mktemp -d "$HOME/.local/bin/.lqd.XXXXXXXX") || return 1
   trap 'rm -rf "$tmp"' EXIT
-  _get_verified "$tmp/$asset" "$sha" \
-    "${LQD_RELEASE_DIR:+${LQD_RELEASE_DIR%/}/$relative}" \
-    "${LQD_RELEASE_BASE_URL:+${LQD_RELEASE_BASE_URL%/}/$relative}" \
+  _get_release "$tmp/$asset" "$key" "$version" "$sha" \
     "$upstream" "${mirror:+${mirror%/}/$url}" "$url" || return 1
   chmod 755 "$tmp/$asset" &&
     mv -f "$tmp/$asset" "$HOME/.local/bin/$bin"
@@ -114,6 +135,37 @@ _install_magpie() {
   _install_release magpie magpie "$version" "$asset" "$sha" yetone/magpie-releases \
     "https://usemagpie.ai/files/$version/$asset"
 }
+
+_install_komi_store() {
+  if [ "$LQD_ARCH" != amd64 ]; then
+    err "Komi 应用商店目前只发布 Linux amd64 安装包"
+    return 1
+  fi
+  _install_release komi-store komi-store v1.9.4 Komi-Store-x86_64.AppImage \
+    0244dcc248119a314d9a081ec6fcd806b6bdb4362c569c83e4aac0d77a33846b komi-store/komi-store
+}
+
+_install_spark_store() (
+  if [ "$LQD_PM" != apt ]; then
+    err "星火应用商店需要 APT 安装上游 deb 包"
+    return 1
+  fi
+  local sha tmp version=5.3.6
+  local asset="spark-store_${version}_${LQD_ARCH}.deb"
+  # 从星火 Gitee 正式发布下载并记录的 SHA-256。
+  case "$LQD_ARCH" in
+    amd64) sha=44b1f755ab189930b3ac46b1ac4cc778ad0b92fc4e1ef0ef8058df7a53ab72d9 ;;
+    arm64) sha=00ea0647db301721f8a46b8279a7c2eab4dc7a5099c381a18d95c8234a96acc8 ;;
+    *) err "LQD 的星火应用商店安装支持 Linux amd64 和 arm64"; return 1 ;;
+  esac
+  tmp=$(mktemp -d) || return 1
+  trap 'rm -rf "$tmp"' EXIT
+  _get_release "$tmp/$asset" spark-store "$version" "$sha" \
+    "https://gitee.com/spark-store-project/spark-store/releases/download/$version/$asset" &&
+    chmod 755 "$tmp" &&
+    chmod 644 "$tmp/$asset" &&
+    pm_install "$tmp/$asset"
+)
 
 _node_ready() {
   has npm && has node || return 1
@@ -304,6 +356,8 @@ install_one() {
     docker) _install_docker; rc=$? ;;
     orca)   _install_orca; rc=$? ;;
     magpie) _install_magpie; rc=$? ;;
+    komi-store) _install_komi_store; rc=$? ;;
+    spark-store) _install_spark_store; rc=$? ;;
     git|build-essential) _install_system_pkg "$key"; rc=$? ;;
     *)
       if [ "$needs_node" = "1" ]; then

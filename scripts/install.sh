@@ -86,6 +86,8 @@ say "下一步："
 say "  lqd                                  打开交互界面"
 say "  lqd install node opencode claude      安装组件"
 say "  lqd install orca magpie              安装 Orca 与 Magpie"
+say "  lqd install komi-store               Komi应用商店-Github开源应用推荐"
+say "  lqd install spark-store              星火应用商店-常见国内应用推荐"
 say "  lqd mirror --test                     测试镜像延迟"
 say "  lqd mirror --auto                     自动换源"
 printf '\n'

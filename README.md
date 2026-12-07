@@ -1,6 +1,6 @@
 # LQD · Linux Quick Deployment
 
-在 Linux 上快速安装 AI Agent、开发环境和基础工具。支持命令行、终端选单和 Electron 图形界面。
+在 Linux 上快速安装 AI Agent、应用商店、开发环境和基础工具。支持命令行、终端选单和 Electron 图形界面。
 
 本仓库只提供镜像快速安装、环境检测和换源脚本。第三方程序的版权、License、使用条款及后续更新以原项目为准。LQD 自身的脚本与界面代码采用 [MIT License](./LICENSE)。
 
@@ -10,6 +10,7 @@
 
 ```bash
 ./lqd install orca magpie        # 安装 Orca 桌面版和 Magpie CLI
+./lqd install komi-store spark-store  # 安装 Komi 与星火应用商店
 ./lqd install opencode codex     # 安装 npm 分发的 Agent CLI
 bash ./scripts/install.sh        # 将 LQD 装到 ~/.local/bin
 ```
@@ -21,6 +22,10 @@ export PATH="$HOME/.local/bin:$HOME/.local/node/bin:$PATH"
 ```
 
 Orca 需要 Linux 图形桌面。系统缺少 AppImage 所需的 FUSE 时，可用 `APPIMAGE_EXTRACT_AND_RUN=1 orca-ide` 启动。
+
+Komi 的 Linux AppImage 当前支持 amd64，安装后运行 `komi-store`。缺少 FUSE 时，可用 `APPIMAGE_EXTRACT_AND_RUN=1 komi-store` 启动。星火通过 APT 安装上游 `.deb`，支持 amd64 和 arm64，可从桌面应用菜单启动。部分旧版发行版需要先按上游文档安装依赖。 [星火安装说明](https://gitee.com/spark-store-project/spark-store)
+
+星火的上游安装包会安装仓库密钥并启用更新检查服务。在 amd64 上还会启用 `i386` 多架构支持。
 
 ### 发布文件
 
@@ -51,6 +56,8 @@ LQD_DOWNLOAD_BASE_URL=https://mirror.example.com/lqd/v0.1.0 bash ./scripts/insta
 | `claude` | Claude Code CLI | [anthropics/claude-code](https://github.com/anthropics/claude-code) |
 | `orca` | Orca Linux AppImage | [stablyai/orca](https://github.com/stablyai/orca) |
 | `magpie` | Magpie Linux CLI | [yetone/magpie](https://github.com/yetone/magpie) · [发布仓库](https://github.com/yetone/magpie-releases) |
+| `komi-store` | Komi应用商店-Github开源应用推荐 | [komi-store/komi-store](https://github.com/komi-store/komi-store) |
+| `spark-store` | 星火应用商店-常见国内应用推荐 | [spark-store-project/spark-store](https://github.com/spark-store-project/spark-store) · [Gitee 发布](https://gitee.com/spark-store-project/spark-store/releases) |
 
 开发组件包括 `node`、`python`、`rust`、`go`、`git`、`docker` 和 `build-essential`。四个 npm Agent CLI 会自动准备兼容的 Node.js 和 npm。
 
@@ -59,6 +66,7 @@ LQD_DOWNLOAD_BASE_URL=https://mirror.example.com/lqd/v0.1.0 bash ./scripts/insta
 - npm Agent CLI 默认使用 npmmirror。glibc Linux 上的 Node.js 默认从 npmmirror 获取，Alpine 通过 apk 安装。
 - Rust 工具链默认使用中科大镜像，Go 安装包优先从阿里云镜像下载。Docker 使用上游安装器，软件包与仓库走阿里云。可用 `LQD_DOCKER_INSTALLER` 指定自备的安装器路径或 HTTPS URL。
 - Orca 和 Magpie 使用固定版本的上游 Linux 产物，支持 amd64 与 arm64。优先尝试自建镜像。默认 Orca 通过 `gh-proxy.com` 下载，Magpie 优先使用 `usemagpie.ai` 的官方分发地址。镜像下载失败时会尝试上游地址，每次都按上游 SHA-256 校验。
+- Komi 默认通过 GitHub 下载代理获取 AppImage，并按 GitHub 发布的 SHA-256 校验。星火默认从项目的 Gitee 发布页下载 `.deb`，以 LQD 记录的官方发布包 SHA-256 校验。两个组件都优先使用预置文件或自建镜像。
 - 本地预置用 `LQD_RELEASE_DIR=./assets`，HTTPS 镜像用 `LQD_RELEASE_BASE_URL`。保留以下目录层级。`LQD_GITHUB_MIRROR` 可替换 GitHub 下载代理，设为空串可跳过代理。
 
 ```text
@@ -66,9 +74,14 @@ assets/
 ├── orca/v1.4.294/
 │   ├── orca-linux.AppImage
 │   └── orca-linux-arm64.AppImage
-└── magpie/v0.1.5867/
-    ├── magpie-cli-linux-amd64
-    └── magpie-cli-linux-arm64
+├── magpie/v0.1.5867/
+│   ├── magpie-cli-linux-amd64
+│   └── magpie-cli-linux-arm64
+├── komi-store/v1.9.4/
+│   └── Komi-Store-x86_64.AppImage
+└── spark-store/5.3.6/
+    ├── spark-store_5.3.6_amd64.deb
+    └── spark-store_5.3.6_arm64.deb
 ```
 
 ```bash

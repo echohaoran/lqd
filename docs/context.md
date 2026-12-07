@@ -8,9 +8,11 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - [Electron 主进程](../gui/main.js) 通过 JSON 调用 CLI。GUI 将系统软件包的提权安装与当前用户的应用安装分开执行。
 - [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[GitHub Actions](../.github/workflows/build.yml) 测试三个 Linux 容器并构建 x64 AppImage，`v*` 标签触发 Release。
 - Orca 和 Magpie 使用固定版本和上游 SHA-256。预置文件和自建镜像的目录结构见 [README](../README.md#下载来源)。
+- 应用商店包含 Komi 的 amd64 AppImage 和星火的 amd64、arm64 `.deb`。Komi 安装到用户目录，星火通过 APT 安装并通过 `dpkg-query` 检测状态。两者复用预置文件、自建镜像和 SHA-256 校验。
 
 ## 验证与适配范围
 
 - [`tests/smoke.sh`](../tests/smoke.sh) 覆盖镜像延迟排序、失败端点、APT deb822 改写、回滚和产物 SHA-256 校验。在 Ubuntu 22.04、24.04 和 Debian 12 容器中已验证构建、CLI 换源演练和安装器。Ubuntu 24.04 arm64 还实测了阿里云测速、换源及索引刷新。
 - 在 Ubuntu 24.04 arm64 容器中已完成 Node.js、Orca 和 Magpie 的实际安装。Orca 和 Magpie 的 amd64 产物也已完整下载并通过 SHA-256 校验。LQD 的 Linux x64 AppImage 已从 npmmirror 成功构建，Linux 桌面启动仍待验证。
+- Komi 的 amd64 AppImage 已完成下载校验和用户目录安装。星火已在 Ubuntu 24.04 arm64 容器中完成 APT 安装，并验证 `doctor` 状态与重复安装跳过。两款商店的 Linux 桌面启动仍待验证。
 - 当前测速为 HTTP 元数据延迟测试，结果受本地网络和镜像状态影响。RHEL 衍生版与 openSUSE Leap 的适配镜像作为附加仓库，保留已配置的仓库。其余换源范围见 [README](../README.md#检测与换源)。
