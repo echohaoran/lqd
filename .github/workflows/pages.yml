@@ -1,0 +1,46 @@
+name: deploy-pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  release:
+    types: [published]
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # The build workflow can publish releases using GITHUB_TOKEN, which skips release triggers.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: 构建静态首页与安装脚本
+        env:
+          LQD_PAGES_URL: ${{ steps.pages.outputs.base_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash ./scripts/build-pages.sh
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist/pages
+      - uses: actions/deploy-pages@v4
+        id: deploy

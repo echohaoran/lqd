@@ -17,6 +17,7 @@
   <a href="#组件与上游友链">📦 组件与友链</a> &nbsp;·&nbsp;
   <a href="#检测与换源">⚡ 检测与换源</a> &nbsp;·&nbsp;
   <a href="#功能截图">📸 功能截图</a> &nbsp;·&nbsp;
+  <a href="#github-pages-首页">🌐 项目首页</a> &nbsp;·&nbsp;
   <a href="#开发与构建">🛠️ 开发与构建</a>
 </p>
 
@@ -191,6 +192,19 @@ npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_N
 ### 命令行 · 单文件构建与本地安装
 
 ![终端中生成并验证 lqd.sh 后，运行 LQD 安装器的输出](./docs/screenshots/terminal-portable.png)
+
+## GitHub Pages 首页
+
+[静态首页源码](./site/index.html)提供 Release 下载和可复制的终端安装命令。GitHub 仓库的 **Settings → Pages → Source** 选择 **GitHub Actions** 后，[部署工作流](./.github/workflows/pages.yml)会在更新 `main` 或发布 Release 后更新首页。
+
+站点同时发布校验后的 CLI 单文件，首个 Release 发布前也可下载安装。正式 Release 有 AppImage 时，首页提供对应文件的直接下载链接。
+
+```bash
+LQD_PAGES_URL=https://example.github.io/lqd bash ./scripts/build-pages.sh
+python3 -m http.server --bind 127.0.0.1 --directory ./dist/pages 8000
+```
+
+`LQD_PAGES_URL` 使用实际部署的 HTTPS 地址，构建脚本会将它写入可复制命令和安装脚本。GitHub Actions 自动读取站点地址。
 
 ## 开发与构建
 

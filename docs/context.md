@@ -7,6 +7,7 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - [`lqd`](../lqd) 负责 CLI 调度，无子命令时进入 [`lib/tui.sh`](../lib/tui.sh)。系统检测、组件安装与换源分别由 [`lib/core.sh`](../lib/core.sh)、[`lib/install.sh`](../lib/install.sh) 和 [`lib/mirror.sh`](../lib/mirror.sh) 处理。
 - [Electron 主进程](../gui/main.js) 通过 JSON 调用 CLI。GUI 将系统软件包的提权安装与当前用户的应用安装分开执行。
 - [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[GitHub Actions](../.github/workflows/build.yml) 测试三个 Linux 容器并构建 x64 AppImage，`v*` 标签触发 Release。
+- [静态首页](../site/index.html)由 [`scripts/build-pages.sh`](../scripts/build-pages.sh)打包到 `dist/pages`。[Pages 部署工作流](../.github/workflows/pages.yml)注入站点地址和最新正式版产物链接，首页同时提供同站构建的 CLI 和校验文件。
 - Orca 和 Magpie 使用固定版本和上游 SHA-256。预置文件和自建镜像的目录结构见 [README](../README.md#下载来源)。
 - 应用商店包含 Komi 的 amd64 AppImage 和星火的 amd64、arm64 `.deb`。Komi 安装到用户目录，星火通过 APT 安装并通过 `dpkg-query` 检测状态。两者复用预置文件、自建镜像和 SHA-256 校验。
 
