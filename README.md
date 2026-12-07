@@ -5,7 +5,7 @@
 <h1 align="center">LQD · Linux Quick Deployment</h1>
 
 <p align="center">
-  <strong>Linux安装后你需要的的第一个 <code>软件/脚本</code></strong>
+  <strong>Linux安装后你需要的第一个 <code>软件/脚本</code></strong>
 </p>
 
 <p align="center">
