@@ -32,6 +32,8 @@
 ./lqd install komi-store spark-store # 安装 Komi 与星火应用商店
 ./lqd install opencode codex         # 安装 npm 分发的 Agent CLI
 ./lqd install hermes-agent openclaw deepseek-harness zcode grok antigravity
+./lqd install prime-agent qwen-code kimi-code codebuddy-code copilot-cli
+./lqd install kiro qoder-cn zed       # 安装三款桌面 IDE
 bash ./scripts/install.sh            # 将 LQD 装到 ~/.local/bin
 ```
 
@@ -84,10 +86,23 @@ LQD_DOWNLOAD_BASE_URL=https://mirror.example.com/lqd/v0.1.0 bash ./scripts/insta
 | `zcode` | 智谱 ZCode 桌面版，运行 `zcode` | [ZCode 官方下载](https://zcode.z.ai/cn/docs/install) |
 | `grok` | Grok Build CLI，运行 `grok` | [xai-org/grok-build](https://github.com/xai-org/grok-build) |
 | `antigravity` | Google Antigravity CLI，运行 `agy` | [Google Antigravity CLI](https://antigravity.google/docs/cli/getting-started) |
+| `prime-agent` | Prime Intellect 终端编码 Agent，运行 `prime-agent` | [PrimeIntellect-ai/prime-agent](https://github.com/PrimeIntellect-ai/prime-agent) |
+| `qwen-code` | 通义千问开源编码 Agent，运行 `qwen` | [QwenLM/qwen-code](https://github.com/QwenLM/qwen-code) |
+| `kimi-code` | 月之暗面 Kimi Code，运行 `kimi` | [Kimi Code](https://code.kimi.com/) |
+| `codebuddy-code` | 腾讯 CodeBuddy 终端版，运行 `codebuddy` | [CodeBuddy](https://www.codebuddy.cn/) |
+| `copilot-cli` | GitHub Copilot CLI，运行 `copilot` | [github/copilot-cli](https://github.com/github/copilot-cli) |
 
 LQD 会为 npm 分发的 Agent 准备兼容的 Node.js 和 npm。OpenClaw 需要 Node.js 24.16–24.x 或 26.1 及以上，DeepSeek Harness 需要 Node.js 24.9 或更新版本。在 glibc Linux 上，缺少兼容版本时会从镜像安装 Node.js 24 LTS。
 
 Hermes Agent 安装完成后运行 `hermes setup` 配置模型。Grok 与 Antigravity 的登录、订阅及服务可用性以各自上游为准。ZCode AppImage 支持 amd64 和 arm64，需要 glibc 和 Linux 图形桌面。缺少 FUSE 时，可运行 `APPIMAGE_EXTRACT_AND_RUN=1 zcode`。
+
+### 💻 Vibe Coding IDE
+
+| 组件 | 安装内容 | 上游项目 |
+|---|---|---|
+| `kiro` | Kiro IDE，glibc Linux amd64 / arm64，安装到用户目录后运行 `kiro` | [Kiro](https://kiro.dev/downloads/) |
+| `qoder-cn` | Qoder CN IDE，APT 系统 amd64 / arm64，从桌面应用菜单启动 | [Qoder 国内版](https://qoder.cn/download) |
+| `zed` | Zed 编辑器，glibc Linux amd64 / arm64，安装到用户目录后运行 `zed` | [Zed Linux](https://zed.dev/docs/linux) |
 
 ### 🛍️ 应用商店
 
@@ -106,6 +121,9 @@ Hermes Agent 安装完成后运行 `hermes setup` 配置模型。Grok 与 Antigr
 ### 下载来源
 
 - npm Agent CLI 默认使用 npmmirror。glibc Linux 上的 Node.js 默认从 npmmirror 获取，Alpine 通过 apk 安装。
+- Qwen Code、CodeBuddy Code 和 GitHub Copilot CLI 使用 npmmirror。Kimi Code 在 glibc Linux 上从 Kimi 国内分发站下载官方归档，Alpine 上使用 npmmirror。
+- Prime Agent、uv 和 Zed 优先走 GitHub 下载镜像。安装 Prime Agent 时，Python 运行时通过同一镜像获取，Python 包默认走阿里云 PyPI 镜像。可分别用 `UV_PYTHON_INSTALL_MIRROR` 和 `UV_DEFAULT_INDEX` 覆盖。
+- Qoder CN IDE 使用阿里云 OSS 的固定对象版本，依赖由当前 APT 源提供。Kiro IDE 优先使用预置包或自建镜像，其余下载走 AWS 官方 CDN。
 - Hermes Agent 使用经过 SHA-256 校验的官方安装脚本，并优先使用包含同一上游版本提交的中文社区 CNB 镜像。可以用 `HERMES_REPO_URL` 指定 Git 镜像。上游安装过程还会下载运行时依赖，浏览器与桌面操作组件在 LQD 安装时跳过。
 - ZCode 从官方 CDN 下载。Antigravity CLI 从 Google 官方分发地址下载，支持 amd64、arm64 的 glibc 和 musl 产物。两者都优先使用预置文件或自建镜像，并校验 SHA-256。Google 下载地址在部分网络下可能访问失败，可把对应产物放在下述镜像目录中。
 - Rust 工具链默认使用中科大镜像，Go 安装包优先从阿里云镜像下载。Docker 使用上游安装器，软件包与仓库走阿里云。可用 `LQD_DOCKER_INSTALLER` 指定自备的安装器路径或 HTTPS URL。
@@ -133,6 +151,19 @@ LQD_RELEASE_DIR=./assets ./lqd install orca magpie
 ```
 
 其他组件使用同一目录规则。Hermes Agent 安装脚本放在 `hermes-agent/v0.23.6/install.sh`，ZCode 放在 `zcode/4.1.2/ZCode-4.1.2-linux-{x64,arm64}.AppImage`，Antigravity 放在 `antigravity/1.5.25/cli_linux_{x64,arm64}{,_musl}.tar.gz`。花括号表示按架构和 libc 选择对应文件名。
+
+新增组件的镜像路径如下。`{x64,arm64}` 等花括号表示二选一。
+
+| 组件 | 相对下载路径 |
+|---|---|
+| Prime Agent | `prime-agent/v0.10.7/prime-agent-0.10.7-linux-{x64,arm64}.tar.gz` |
+| Prime Agent 的 uv 依赖 | `uv/0.13.13/uv-{x86_64,aarch64}-unknown-linux-gnu.tar.gz` |
+| Kimi Code | `kimi-code/2.9.0/kimi-code-linux-{x64,arm64}.tar.gz` |
+| Kiro IDE | `kiro/1.6.42/kiro-ide-1.6.42-stable-linux-{x64,arm64}.tar.gz` |
+| Qoder CN IDE | `qoder-cn/1.43.0/qoder-cn-ide_{amd64,arm64}.deb` |
+| Zed | `zed/v1.31.0/zed-linux-{x86_64,aarch64}.tar.gz` |
+
+若 AWS CDN 在当前网络下访问不稳定，可先把对应的 Kiro 安装包放到上表路径，再运行 `LQD_RELEASE_DIR=./assets ./lqd install kiro`。安装后能否登录和调用模型取决于上游服务。
 
 npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_NODE_MIRROR`、`RUSTUP_DIST_SERVER` 与 `RUSTUP_UPDATE_ROOT`、`LQD_GO_MIRROR` 覆盖。LQD 优先使用国内镜像，具体可达性取决于当地网络与镜像状态。
 

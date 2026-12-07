@@ -40,7 +40,7 @@ usage() {
   cat <<'EOF'
 
   LQD · Linux Quick Deployment
-  一键装好 AI Agent CLI 与开发环境
+  一键装好 AI Agent、编程 IDE 与开发环境
 
 用法：
   lqd                              打开交互界面
@@ -57,6 +57,8 @@ usage() {
 组件：
   Agent：opencode  pi  codex  claude  orca  magpie
          hermes-agent  openclaw  deepseek-harness  zcode  grok  antigravity
+         prime-agent  qwen-code  kimi-code  codebuddy-code  copilot-cli
+  编程 IDE：kiro  qoder-cn  zed
   应用商店：komi-store  spark-store
   开发：node  python  rust  go  git  docker
   工具：build-essential
@@ -141,6 +143,7 @@ EOF
       last=$kind
       case "$kind" in
         agent) printf '  %sAI Agent%s\n' "$C_RED" "$C_RESET" ;;
+        ide)   printf '  %s编程 IDE%s\n' "$C_RED" "$C_RESET" ;;
         store) printf '  %s应用商店%s\n' "$C_RED" "$C_RESET" ;;
         dev)   printf '  %s开发环境%s\n' "$C_RED" "$C_RESET" ;;
         tool)  printf '  %s基础工具%s\n' "$C_RED" "$C_RESET" ;;

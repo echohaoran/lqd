@@ -100,6 +100,7 @@ _tui_draw() {
       last_kind=$kind
       case "$kind" in
         agent) kind_label="AI AGENT" ;;
+        ide)   kind_label="编程 IDE" ;;
         store) kind_label="应用商店" ;;
         dev)   kind_label="开发环境" ;;
         tool)  kind_label="基础工具" ;;

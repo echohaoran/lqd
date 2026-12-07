@@ -16,6 +16,7 @@ const $$ = (sel) => [...document.querySelectorAll(sel)];
 
 const KIND_LABEL = {
   agent: 'AI AGENT',
+  ide: '编程 IDE',
   store: '应用商店',
   dev: '开发环境',
   tool: '基础工具',
@@ -166,7 +167,7 @@ async function doInstall() {
   });
 
   const nodeUsesPackageManager = state.system?.packageManager === 'apk' || state.system?.libc === 'musl';
-  const systemKeys = ['python', 'git', 'docker', 'build-essential', 'spark-store'];
+  const systemKeys = ['python', 'git', 'docker', 'build-essential', 'spark-store', 'qoder-cn'];
   if (nodeUsesPackageManager) systemKeys.push('node');
   const toInstall = new Set(keys);
   if (nodeUsesPackageManager && state.components.some((c) => c.needsNode && toInstall.has(c.key))) {

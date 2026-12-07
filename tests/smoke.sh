@@ -91,6 +91,12 @@ test "$(comp_field spark-store 2)" = '星火应用商店-常见国内应用推�
 for entry in hermes-agent:hermes openclaw:openclaw deepseek-harness:dsh zcode:zcode grok:grok antigravity:agy; do
   test "$(comp_field "${entry%:*}" 6)" = "${entry#*:}"
 done
+for key in prime-agent qwen-code kimi-code codebuddy-code copilot-cli; do
+  test "$(comp_field "$key" 3)" = agent
+done
+for key in kiro qoder-cn zed; do
+  test "$(comp_field "$key" 3)" = ide
+done
 (
   npm() { :; }
   node() { printf '%s\n' "$node_version"; }
@@ -118,11 +124,35 @@ done
   "$HOME/.local/bin/agy"
 )
 (
-  dpkg-query() { printf 'config-files\t5.3.6\n'; }
-  if comp_installed spark-store; then exit 1; fi
-  dpkg-query() { printf 'installed\t5.3.6\n'; }
+  dpkg-query() {
+    case "${!#}" in
+      spark-store) printf 'installed\t5.3.6\n' ;;
+      qoder-cn-ide) printf '%s\t1.43.0\n' "$qoder_status" ;;
+    esac
+  }
   comp_installed spark-store
   test "$(comp_version spark-store)" = 5.3.6
+  qoder_status=config-files
+  if comp_installed qoder-cn; then exit 1; fi
+  qoder_status=installed
+  comp_installed qoder-cn
+  test "$(comp_version qoder-cn-ide)" = 1.43.0
+)
+(
+  export HOME="$tmp/ide-home" LQD_RELEASE_DIR="$tmp/releases"
+  local_asset="$LQD_RELEASE_DIR/kiro/test/kiro.tar.gz"
+  mkdir -p "$tmp/Kiro/bin" "${local_asset%/*}"
+  printf '#!/bin/sh\nexit 0\n' > "$tmp/Kiro/kiro"
+  cp "$tmp/Kiro/kiro" "$tmp/Kiro/bin/kiro"
+  chmod +x "$tmp/Kiro/kiro" "$tmp/Kiro/bin/kiro"
+  tar -czf "$local_asset" -C "$tmp" Kiro
+  sha=$(sha256sum "$local_asset" | awk '{print $1}')
+  if _install_app_tree kiro test kiro.tar.gz wrong Kiro bin/kiro kiro > "$tmp/rejected-ide"; then exit 1; fi
+  test ! -L "$HOME/.local/bin/kiro"
+  _install_app_tree kiro test kiro.tar.gz "$sha" Kiro bin/kiro kiro
+  _install_app_tree kiro test kiro.tar.gz "$sha" Kiro bin/kiro kiro
+  test "$(readlink "$HOME/.local/bin/kiro")" = ../share/lqd/apps/kiro-test/bin/kiro
+  "$HOME/.local/bin/kiro"
 )
 (
   _get_release() {
