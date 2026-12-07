@@ -158,7 +158,7 @@ EOF
         tool)  printf '  %s基础工具%s\n' "$C_RED" "$C_RESET" ;;
       esac
     fi
-    if [ "$kind" = store ]; then desc=$name; fi
+    if [ "$kind" = store ]; then desc="$name · $desc"; fi
     printf '    %-18s %s\n' "$key" "$desc"
   done <<EOF
 $LQD_COMPONENTS

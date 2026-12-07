@@ -93,25 +93,25 @@ Hermes Agent、Prime Agent、开发环境和基础工具由上游安装器或系
 
 ### 🤖 AI Agent
 
-| 组件 | 安装内容 | 上游项目 |
-|---|---|---|
-| `opencode` | OpenCode CLI | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
-| `pi` | Pi Agent CLI | [earendil-works/pi](https://github.com/earendil-works/pi) |
-| `codex` | Codex CLI | [openai/codex](https://github.com/openai/codex) |
-| `claude` | Claude Code CLI | [anthropics/claude-code](https://github.com/anthropics/claude-code) |
-| `orca` | Orca Linux AppImage | [stablyai/orca](https://github.com/stablyai/orca) |
-| `magpie` | Magpie Linux CLI | [yetone/magpie](https://github.com/yetone/magpie) · [发布仓库](https://github.com/yetone/magpie-releases) |
-| `hermes-agent` | Hermes Agent，运行 `hermes` | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) |
-| `openclaw` | OpenClaw CLI，运行 `openclaw onboard` 配置 | [openclaw/openclaw](https://github.com/openclaw/openclaw) |
-| `deepseek-harness` | DeepSeek Harness，运行 `dsh web` 打开本地界面 | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) |
-| `zcode` | 智谱 ZCode 桌面版，运行 `zcode` | [ZCode 官方下载](https://zcode.z.ai/cn/docs/install) |
-| `grok` | Grok Build CLI，运行 `grok` | [xai-org/grok-build](https://github.com/xai-org/grok-build) |
-| `antigravity` | Google Antigravity CLI，运行 `agy` | [Google Antigravity CLI](https://antigravity.google/docs/cli/getting-started) |
-| `prime-agent` | Prime Intellect 终端编码 Agent，运行 `prime-agent` | [PrimeIntellect-ai/prime-agent](https://github.com/PrimeIntellect-ai/prime-agent) |
-| `qwen-code` | 通义千问开源编码 Agent，运行 `qwen` | [QwenLM/qwen-code](https://github.com/QwenLM/qwen-code) |
-| `kimi-code` | 月之暗面 Kimi Code，运行 `kimi` | [Kimi Code](https://code.kimi.com/) |
-| `codebuddy-code` | 腾讯 CodeBuddy 终端版，运行 `codebuddy` | [CodeBuddy](https://www.codebuddy.cn/) |
-| `copilot-cli` | GitHub Copilot CLI，运行 `copilot` | [github/copilot-cli](https://github.com/github/copilot-cli) |
+| 组件 | 安装内容 | 用途 | 上游项目 |
+|---|---|---|---|
+| `opencode` | OpenCode CLI | 开源终端编程助手，支持本地模型 | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
+| `pi` | Pi Agent CLI | 轻量终端编程助手，可接自定义网关 | [earendil-works/pi](https://github.com/earendil-works/pi) |
+| `codex` | Codex CLI | 用 OpenAI 模型读写代码、运行测试 | [openai/codex](https://github.com/openai/codex) |
+| `claude` | Claude Code CLI | 在终端用 Claude 理解和修改代码 | [anthropics/claude-code](https://github.com/anthropics/claude-code) |
+| `orca` | Orca Linux AppImage | 在桌面集中管理终端和多个编程 Agent | [stablyai/orca](https://github.com/stablyai/orca) |
+| `magpie` | Magpie Linux CLI | 统一接入多家模型，并在命令行调用 | [yetone/magpie](https://github.com/yetone/magpie) · [发布仓库](https://github.com/yetone/magpie-releases) |
+| `hermes-agent` | Hermes Agent，运行 `hermes` | 带记忆的个人助手，可复用任务技能 | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) |
+| `openclaw` | OpenClaw CLI，运行 `openclaw onboard` 配置 | 通过聊天平台调用自托管个人助手 | [openclaw/openclaw](https://github.com/openclaw/openclaw) |
+| `deepseek-harness` | DeepSeek Harness，运行 `dsh web` 打开本地界面 | 在本地网页或终端使用 DeepSeek 助手 | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) |
+| `zcode` | 智谱 ZCode 桌面版，运行 `zcode` | 智谱桌面开发环境，集成 AI 编程助手 | [ZCode 官方下载](https://zcode.z.ai/cn/docs/install) |
+| `grok` | Grok Build CLI，运行 `grok` | 用 Grok 在终端写代码和调试 | [xai-org/grok-build](https://github.com/xai-org/grok-build) |
+| `antigravity` | Google Antigravity CLI，运行 `agy` | 在终端用 Google 的 AI 开发助手 | [Google Antigravity CLI](https://antigravity.google/docs/cli/getting-started) |
+| `prime-agent` | Prime Intellect 终端编码 Agent，运行 `prime-agent` | 在终端使用 Prime Intellect 的编程助手 | [PrimeIntellect-ai/prime-agent](https://github.com/PrimeIntellect-ai/prime-agent) |
+| `qwen-code` | 通义千问开源编码 Agent，运行 `qwen` | 用通义千问在终端编写和调试代码 | [QwenLM/qwen-code](https://github.com/QwenLM/qwen-code) |
+| `kimi-code` | 月之暗面 Kimi Code，运行 `kimi` | 用 Kimi 在终端阅读代码库和修改文件 | [Kimi Code](https://code.kimi.com/) |
+| `codebuddy-code` | 腾讯 CodeBuddy 终端版，运行 `codebuddy` | 腾讯的终端编程助手，可生成和修改代码 | [CodeBuddy](https://www.codebuddy.cn/) |
+| `copilot-cli` | GitHub Copilot CLI，运行 `copilot` | 在终端向 Copilot 提问并协作改代码 | [github/copilot-cli](https://github.com/github/copilot-cli) |
 
 LQD 会为 npm 分发的 Agent 准备兼容的 Node.js 和 npm。OpenClaw 需要 Node.js 24.16–24.x 或 26.1 及以上，DeepSeek Harness 需要 Node.js 24.9 或更新版本。在 glibc Linux 上，缺少兼容版本时会从镜像安装 Node.js 24 LTS。
 
@@ -119,25 +119,30 @@ Hermes Agent 安装完成后运行 `hermes setup` 配置模型。Grok 与 Antigr
 
 ### 💻 Vibe Coding IDE
 
-| 组件 | 安装内容 | 上游项目 |
-|---|---|---|
-| `kiro` | Kiro IDE，glibc Linux amd64 / arm64，安装到用户目录后运行 `kiro` | [Kiro](https://kiro.dev/downloads/) |
-| `qoder-cn` | Qoder CN IDE，APT 系统 amd64 / arm64，从桌面应用菜单启动 | [Qoder 国内版](https://qoder.cn/download) |
-| `zed` | Zed 编辑器，glibc Linux amd64 / arm64，安装到用户目录后运行 `zed` | [Zed Linux](https://zed.dev/docs/linux) |
+| 组件 | 安装内容 | 用途 | 上游项目 |
+|---|---|---|---|
+| `kiro` | Kiro IDE，glibc Linux amd64 / arm64，安装到用户目录后运行 `kiro` | 把需求拆成设计文档和开发任务 | [Kiro](https://kiro.dev/downloads/) |
+| `qoder-cn` | Qoder CN IDE，APT 系统 amd64 / arm64，从桌面应用菜单启动 | 面向国内用户的 AI 编程 IDE | [Qoder 国内版](https://qoder.cn/download) |
+| `zed` | Zed 编辑器，glibc Linux amd64 / arm64，安装到用户目录后运行 `zed` | 开源代码编辑器，支持 AI 辅助和多人协作 | [Zed Linux](https://zed.dev/docs/linux) |
 
 ### 🛍️ 应用商店
 
-| 组件 | 安装内容 | 上游项目 |
-|---|---|---|
-| `komi-store` | Komi应用商店-Github开源应用推荐 | [komi-store/komi-store](https://github.com/komi-store/komi-store) |
-| `spark-store` | 星火应用商店-常见国内应用推荐 | [spark-store-project/spark-store](https://github.com/spark-store-project/spark-store) · [Gitee 发布](https://gitee.com/spark-store-project/spark-store/releases) |
+| 组件 | 安装内容 | 用途 | 上游项目 |
+|---|---|---|---|
+| `komi-store` | Komi应用商店-Github开源应用推荐 | 浏览和安装精选 GitHub 开源应用 | [komi-store/komi-store](https://github.com/komi-store/komi-store) |
+| `spark-store` | 星火应用商店-常见国内应用推荐 | 查找和安装常见国产及 Linux 应用 | [spark-store-project/spark-store](https://github.com/spark-store-project/spark-store) · [Gitee 发布](https://gitee.com/spark-store-project/spark-store/releases) |
 
 ### 🧰 开发环境与基础工具
 
-| 组件 | 安装内容 |
-|---|---|
-| `node`、`python`、`rust`、`go` | Node.js、Python、Rust 和 Go |
-| `git`、`docker`、`build-essential` | Git、Docker 和基础编译工具 |
+| 组件 | 安装内容 | 用途 |
+|---|---|---|
+| `node` | Node.js LTS | 运行 JavaScript 和 npm 命令行工具 |
+| `python` | Python 3 | 运行 Python 脚本，支持 pip 和虚拟环境 |
+| `rust` | Rust | 用 rustup 管理工具链，用 Cargo 构建 |
+| `go` | Go | 编译和运行 Go 程序 |
+| `git` | Git | 跟踪代码变更并协作管理版本 |
+| `docker` | Docker | 构建和运行容器，支持 Compose |
+| `build-essential` | 编译工具链 | 提供 GCC、Make 等基础编译工具 |
 
 ### 下载来源
 

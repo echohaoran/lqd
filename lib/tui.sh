@@ -136,7 +136,7 @@ _tui_kind() {
 }
 
 _tui_draw() {
-  local row='' col='' i key name kind desc status marker y label
+  local row='' col='' i key name kind desc status marker y label title
   local border shortcuts mode=${TUI_MODES[TUI_TAB]} count=${#TUI_ROWS[@]}
   local reverse=$'\033[7m' normal=$'\033[0m'
   read -r row col <<< "$(stty size 2>/dev/null)"
@@ -181,17 +181,22 @@ _tui_draw() {
         [ -z "${TUI_SELECTED[$key]:-}" ] || marker='[✓]'
         ;;
     esac
+    case "$mode" in
+      install|uninstall|list) title="$name · $desc" ;;
+      *) printf -v title '%-18s %s' "$key" "$name" ;;
+    esac
     printf '\033[%d;1H' "$y"
     if [ "$i" -eq "$TUI_CURSOR" ]; then
-      printf '%s ▸ %s %-18s %s%s' "$reverse" "$marker" "$key" "$name" "$normal"
+      printf '%s ▸ %s %s%s' "$reverse" "$marker" "$title" "$normal"
     else
-      printf '   %s %-18s %s' "$marker" "$key" "$name"
+      printf '   %s %s' "$marker" "$title"
     fi
   done
 
   printf '\033[%d;1H%s' "$((TUI_HEIGHT - 4))" "$C_DIM$border$C_RESET"
   if [ "$count" -gt 0 ]; then
     IFS='|' read -r key name kind desc status <<< "${TUI_ROWS[TUI_CURSOR]}"
+    case "$mode" in install|uninstall|list) status="$key${status:+ · $status}" ;; esac
     printf '\033[%d;1H  %s%s %s%s' "$((TUI_HEIGHT - 3))" "$C_BOLD" "$(_tui_kind "$kind")" "${status:+· $status}" "$C_RESET"
     printf '\033[%d;1H  %s' "$((TUI_HEIGHT - 2))" "$desc"
   fi

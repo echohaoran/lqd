@@ -6,35 +6,35 @@
 # 组件清单：key|名称|类型|说明|npm 包（可指定版本）|可执行文件|是否需要node|手动命令
 # Grok 在 npmmirror 的 latest 标签仍指向早期 macOS 专用版，因此指定 Linux 兼容版本。
 LQD_COMPONENTS='
-opencode|OpenCode|agent|开源终端编码 Agent，支持多模型与本地模型|opencode-ai|opencode|1|npm i -g opencode-ai
-pi|Pi Agent|agent|Pi 编码 Agent，可接自定义网关|@earendil-works/pi-coding-agent|pi|1|npm i -g @earendil-works/pi-coding-agent
-codex|Codex CLI|agent|OpenAI Codex 命令行 Agent|@openai/codex|codex|1|npm i -g @openai/codex
-claude|Claude Code|agent|Anthropic Claude Code 命令行 Agent|@anthropic-ai/claude-code|claude|1|npm i -g @anthropic-ai/claude-code
-orca|Orca|agent|AI Agent 工作区与桌面终端||orca-ide|0|下载 Orca Linux AppImage
-magpie|Magpie|agent|模型网关与 AI Agent 工具（CLI）||magpie|0|下载 Magpie Linux CLI
-hermes-agent|Hermes Agent|agent|Nous Research 的个人 AI Agent||hermes|0|参阅 Hermes Agent 官方安装文档
-openclaw|OpenClaw|agent|支持多消息平台的个人 AI 助手|openclaw|openclaw|1|npm i -g openclaw
-deepseek-harness|DeepSeek Harness|agent|DeepSeek 的本地 Agent 与 Web 界面|@deepseek-ai/dsh|dsh|1|npm i -g @deepseek-ai/dsh
-zcode|ZCode|agent|智谱 ZCode 桌面开发环境||zcode|0|下载 ZCode Linux AppImage
-grok|Grok Build|agent|Grok 终端编码 Agent|@xai-official/grok@1.0.104|grok|1|npm i -g @xai-official/grok@1.0.104
-antigravity|Google Antigravity CLI|agent|Google Antigravity 终端编码 Agent||agy|0|参阅 Google Antigravity CLI 安装文档
-prime-agent|Prime Agent|agent|Prime Intellect 的终端编码 Agent||prime-agent|0|参阅 Prime Agent 官方安装文档
-qwen-code|Qwen Code|agent|通义千问开源终端编码 Agent|@qwen-code/qwen-code|qwen|1|npm i -g @qwen-code/qwen-code
-kimi-code|Kimi Code|agent|月之暗面的终端编码 Agent||kimi|0|参阅 Kimi Code 官方安装文档
-codebuddy-code|CodeBuddy Code|agent|腾讯 CodeBuddy 终端编码 Agent|@tencent-ai/codebuddy-code|codebuddy|1|npm i -g @tencent-ai/codebuddy-code
-copilot-cli|GitHub Copilot CLI|agent|GitHub Copilot 终端编码 Agent|@github/copilot|copilot|1|npm i -g @github/copilot
-kiro|Kiro IDE|ide|AWS 规范驱动开发 IDE||kiro|0|下载 Kiro Linux tar.gz
-qoder-cn|Qoder CN IDE|ide|Qoder 国内版 IDE，支持 APT 系统||qoder-cn-ide|0|下载 Qoder CN IDE 的 deb 包并用 APT 安装
-zed|Zed|ide|支持 AI Agent 的开源桌面编辑器||zed|0|下载 Zed Linux tar.gz
-komi-store|Komi应用商店-Github开源应用推荐|store|Linux amd64 AppImage||komi-store|0|下载 Komi Store Linux AppImage
-spark-store|星火应用商店-常见国内应用推荐|store|APT 系统，支持 amd64、arm64||spark-store|0|从 Gitee 下载星火商店并用 APT 安装
-node|Node.js LTS|dev|JavaScript 运行时，npm Agent CLI 的依赖||node|0|通过 Node.js 镜像或发行版包管理器安装
-python|Python 3|dev|Python 3 与 pip、venv||python3|0|apt install python3 python3-pip python3-venv
-rust|Rust|dev|Rust 工具链（rustup + cargo）||cargo|0|curl https://sh.rustup.rs -sSf | sh -s -- -y
-go|Go|dev|Go 语言工具链||go|0|下载官方 tarball 解压到 ~/.local
-git|Git|dev|版本控制||git|0|apt install git
-docker|Docker|dev|容器运行时与 compose 插件||docker|0|按官方文档安装 docker-ce
-build-essential|编译工具链|tool|gcc、make 等基础编译依赖||gcc|0|apt install build-essential
+opencode|OpenCode|agent|开源终端编程助手，支持本地模型|opencode-ai|opencode|1|npm i -g opencode-ai
+pi|Pi Agent|agent|轻量终端编程助手，可接自定义网关|@earendil-works/pi-coding-agent|pi|1|npm i -g @earendil-works/pi-coding-agent
+codex|Codex CLI|agent|用 OpenAI 模型读写代码、运行测试|@openai/codex|codex|1|npm i -g @openai/codex
+claude|Claude Code|agent|在终端用 Claude 理解和修改代码|@anthropic-ai/claude-code|claude|1|npm i -g @anthropic-ai/claude-code
+orca|Orca|agent|在桌面集中管理终端和多个编程 Agent||orca-ide|0|下载 Orca Linux AppImage
+magpie|Magpie|agent|统一接入多家模型，并在命令行调用||magpie|0|下载 Magpie Linux CLI
+hermes-agent|Hermes Agent|agent|带记忆的个人助手，可复用任务技能||hermes|0|参阅 Hermes Agent 官方安装文档
+openclaw|OpenClaw|agent|通过聊天平台调用自托管个人助手|openclaw|openclaw|1|npm i -g openclaw
+deepseek-harness|DeepSeek Harness|agent|在本地网页或终端使用 DeepSeek 助手|@deepseek-ai/dsh|dsh|1|npm i -g @deepseek-ai/dsh
+zcode|ZCode|agent|智谱桌面开发环境，集成 AI 编程助手||zcode|0|下载 ZCode Linux AppImage
+grok|Grok Build|agent|用 Grok 在终端写代码和调试|@xai-official/grok@1.0.104|grok|1|npm i -g @xai-official/grok@1.0.104
+antigravity|Google Antigravity CLI|agent|在终端用 Google 的 AI 开发助手||agy|0|参阅 Google Antigravity CLI 安装文档
+prime-agent|Prime Agent|agent|在终端使用 Prime Intellect 的编程助手||prime-agent|0|参阅 Prime Agent 官方安装文档
+qwen-code|Qwen Code|agent|用通义千问在终端编写和调试代码|@qwen-code/qwen-code|qwen|1|npm i -g @qwen-code/qwen-code
+kimi-code|Kimi Code|agent|用 Kimi 在终端阅读代码库和修改文件||kimi|0|参阅 Kimi Code 官方安装文档
+codebuddy-code|CodeBuddy Code|agent|腾讯的终端编程助手，可生成和修改代码|@tencent-ai/codebuddy-code|codebuddy|1|npm i -g @tencent-ai/codebuddy-code
+copilot-cli|GitHub Copilot CLI|agent|在终端向 Copilot 提问并协作改代码|@github/copilot|copilot|1|npm i -g @github/copilot
+kiro|Kiro IDE|ide|把需求拆成设计文档和开发任务||kiro|0|下载 Kiro Linux tar.gz
+qoder-cn|Qoder CN IDE|ide|面向国内用户的 AI 编程 IDE||qoder-cn-ide|0|下载 Qoder CN IDE 的 deb 包并用 APT 安装
+zed|Zed|ide|开源代码编辑器，支持 AI 辅助和多人协作||zed|0|下载 Zed Linux tar.gz
+komi-store|Komi应用商店-Github开源应用推荐|store|浏览和安装精选 GitHub 开源应用||komi-store|0|下载 Komi Store Linux AppImage
+spark-store|星火应用商店-常见国内应用推荐|store|查找和安装常见国产及 Linux 应用||spark-store|0|从 Gitee 下载星火商店并用 APT 安装
+node|Node.js LTS|dev|运行 JavaScript 和 npm 命令行工具||node|0|通过 Node.js 镜像或发行版包管理器安装
+python|Python 3|dev|运行 Python 脚本，支持 pip 和虚拟环境||python3|0|apt install python3 python3-pip python3-venv
+rust|Rust|dev|用 rustup 管理工具链，用 Cargo 构建||cargo|0|curl https://sh.rustup.rs -sSf | sh -s -- -y
+go|Go|dev|编译和运行 Go 程序||go|0|下载官方 tarball 解压到 ~/.local
+git|Git|dev|跟踪代码变更并协作管理版本||git|0|apt install git
+docker|Docker|dev|构建和运行容器，支持 Compose||docker|0|按官方文档安装 docker-ce
+build-essential|编译工具链|tool|提供 GCC、Make 等基础编译工具||gcc|0|apt install build-essential
 '
 
 # 按 key 取组件字段
