@@ -6,9 +6,9 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 
 - [`lqd`](../lqd) 负责 CLI 调度，无子命令时进入 [`lib/tui.sh`](../lib/tui.sh)。系统检测、组件安装与换源分别由 [`lib/core.sh`](../lib/core.sh)、[`lib/install.sh`](../lib/install.sh) 和 [`lib/mirror.sh`](../lib/mirror.sh) 处理。
 - [Electron 主进程](../gui/main.js) 通过 JSON 调用 CLI。GUI 将系统软件包的提权安装与当前用户的应用安装分开执行。
-- [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[GitHub Actions](../.github/workflows/build.yml) 测试三个 Linux 容器并构建 x64 AppImage，`v*` 标签触发 Release。
+- [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[桌面构建脚本](../scripts/build-desktop.sh) 生成 deb、rpm、AppImage 和各自的 SHA-256 文件。[GitHub Actions](../.github/workflows/build.yml) 分别构建 amd64 和 arm64 产物，`v*` 标签触发 Release。
 - 从终端管道执行安装器时，通过控制终端打开刚安装的 TUI。无终端环境只执行安装，可用于 CI。
-- 终端工作区的页签包括安装、卸载、换源、检测、体检、清单和帮助。键盘和 xterm SGR 鼠标事件使用同一套列表，操作日志显示在终端滚动缓冲区，执行完可以返回工作区。
+- 终端工作区的页签包括安装、卸载、换源、检测、体检、清单、帮助和 LQD。LQD 页签调用 `lqd install-lqd` 的安装逻辑，根据包管理器选择 deb、rpm 或 AppImage。键盘和 xterm SGR 鼠标事件使用同一套列表，操作日志显示在终端滚动缓冲区，执行完可以返回工作区。
 - 安装、卸载和清单按组件类型分组。Muse CLI 指 Meta Muse Code，使用固定版本的官方 Linux 二进制。WorkBuddy 桌面版使用腾讯官方 deb 或 rpm，并按系统包状态提供卸载。
 - [`lib/uninstall.sh`](../lib/uninstall.sh) 为 CLI、TUI 和桌面界面提供卸载。用户目录中的二进制文件通过安装时记录的哈希或已知发布哈希校验。Kiro、Zed 使用 LQD 的应用目录，npm 包使用原用户前缀，Qoder CN 和星火通过 `dpkg --remove` 移除。支持范围及旧版本兼容见 [README](../README.md#卸载组件)。
 - [静态首页](../site/index.html)由 [`scripts/build-pages.sh`](../scripts/build-pages.sh)打包到 `dist/pages`。[Pages 部署工作流](../.github/workflows/pages.yml)注入站点地址和最新正式版产物链接，首页同时提供同站构建的 CLI 和校验文件。
@@ -23,6 +23,7 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 
 ## 验证与适配范围
 
+- LQD 桌面版的 deb 和 rpm 分别在 Ubuntu 24.04 arm64、Fedora 43 arm64 安装验证。在 Ubuntu 24.04 arm64 上，通过 Xvfb 验证 deb 和 AppImage 均能打开桌面窗口。AppImage 也验证了用户目录安装、应用菜单启动器和内置 CLI 提取。构建时会修正旧版 arm64 AppImage 运行时的 zlib 依赖名称。
 - [`tests/smoke.sh`](../tests/smoke.sh) 覆盖镜像延迟排序、失败端点、APT deb822 改写、回滚和产物 SHA-256 校验。在 Ubuntu 22.04、24.04 和 Debian 12 容器中已验证构建、CLI 换源演练和安装器。Ubuntu 24.04 arm64 还实测了阿里云测速、换源及索引刷新。
 - 卸载冒烟测试覆盖演练、拒绝删除被替换的二进制、用户 npm 前缀、deb 包和桌面应用目录。Ubuntu 24.04 的伪终端测试验证管道安装后直接打开 TUI、切换卸载、取消和确认。无终端环境验证只执行安装。
 - Muse CLI 和 WorkBuddy 已在 Ubuntu 24.04 arm64 验证安装和卸载。两种架构的 Muse 二进制与 WorkBuddy 的四个 deb、rpm 包均通过上游 SHA-256 校验。WorkBuddy 图形启动和 rpm 系统实装待验证。

@@ -49,6 +49,7 @@ usage() {
   lqd                              打开交互界面
   lqd install <组件...>            安装组件
   lqd install --all                安装全部
+  lqd install-lqd                  根据系统安装 LQD 桌面版
   lqd uninstall <组件...>          卸载可识别的组件
   lqd detect                       检测系统
   lqd doctor                       环境体检
@@ -344,6 +345,7 @@ main() {
       LQD_ARGS=("${LQD_ARGS[@]:1}")
       cmd_install
       ;;
+    install-lqd) detect_system; install_lqd ;;
     uninstall)
       detect_system
       cmd_uninstall "${LQD_ARGS[@]:1}"

@@ -6,9 +6,10 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --linux AppImage --x64 --publish never"
+    "dist": "electron-builder --linux --publish never"
   },
   "author": "Echo",
+  "homepage": "https://github.com/echohaoran/lqd",
   "license": "MIT",
   "devDependencies": {
     "electron": "^33.0.0",
@@ -34,15 +35,27 @@
     ],
     "linux": {
       "target": [
-        "AppImage"
+        "AppImage",
+        "deb",
+        "rpm"
       ],
+      "artifactName": "LQD-linux-${arch}.${ext}",
+      "maintainer": "LQD Maintainers",
       "category": "Development",
       "icon": "build/icon.png",
       "synopsis": "Linux Quick Deployment",
       "description": "一键安装 AI Agent CLI 与开发环境"
     },
-    "appImage": {
-      "artifactName": "LQD-${version}-${arch}.AppImage"
+    "deb": {
+      "fpm": ["--depends", "libasound2t64 (>= 1.0) | libasound2 (>= 1.0)"]
+    },
+    "rpm": {
+      "fpm": [
+        "--rpm-compression", "gzip",
+        "--rpm-compression-level", "6",
+        "--rpm-digest", "sha256",
+        "--depends", "(alsa-lib or libasound2)"
+      ]
     }
   }
 }

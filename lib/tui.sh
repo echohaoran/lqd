@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 单窗口终端工作区，使用备用屏幕和 xterm SGR 鼠标事件。
 
-TUI_TABS=(安装 卸载 换源 检测 体检 清单 帮助)
-TUI_MODES=(install uninstall mirror detect doctor list help)
+TUI_TABS=(安装 卸载 换源 检测 体检 清单 帮助 LQD)
+TUI_MODES=(install uninstall mirror detect doctor list help desktop)
 TUI_TAB=0
 TUI_CURSOR=0
 TUI_FIRST=0
@@ -113,6 +113,7 @@ _tui_load() {
       ;;
     detect) TUI_ROWS=('detect|检测系统|系统|查看发行版、架构、libc 和包管理器。') ;;
     doctor) TUI_ROWS=('doctor|运行环境体检|系统|查看组件安装状态、版本和环境建议。') ;;
+    desktop) TUI_ROWS=('install-lqd|安装 LQD 桌面版|安装|按系统自动选择 deb、rpm 或 AppImage。') ;;
     help)
       TUI_ROWS=(
         'help|命令行帮助|帮助|查看所有命令和参数。'
@@ -171,7 +172,8 @@ _tui_draw() {
   for i in "${!TUI_TABS[@]}"; do
     # 标签的中文版宽度固定，每个中文字符占两列。
     label=" $((i + 1)) ${TUI_TABS[i]} "
-    if [ "$TUI_WIDTH" -lt 56 ]; then label=" $((i + 1)) "; col=3; else col=8; fi
+    if [ "${TUI_MODES[i]}" = desktop ]; then label+=" "; fi
+    if [ "$TUI_WIDTH" -lt 64 ]; then label=" $((i + 1)) "; col=3; else col=8; fi
     if [ "$i" -eq "$TUI_TAB" ]; then printf '%s%s%s' "$reverse" "$label" "$normal"; else printf '%s' "$label"; fi
     TUI_TAB_ENDS+=($(((i + 1) * col)))
   done
@@ -223,6 +225,7 @@ _tui_draw() {
       shortcuts='Space 勾选  a 全选  p 预览'
       ;;
     mirror) label='运行所选操作'; shortcuts='t 测所选  p 预览' ;;
+    desktop) label='安装 LQD 桌面版'; shortcuts='p 预览' ;;
     list) label="组件清单 · $count 项" ;;
     *) label='运行所选操作' ;;
   esac
@@ -279,7 +282,7 @@ _tui_execute() {
   [ "${#TUI_ROWS[@]}" -gt 0 ] || return 0
   IFS='|' read -r key _ <<< "${TUI_ROWS[TUI_CURSOR]}"
   case "$action:$mode" in
-    preview:install|preview:uninstall|preview:mirror) LQD_DRY_RUN=1 ;;
+    preview:install|preview:uninstall|preview:mirror|preview:desktop) LQD_DRY_RUN=1 ;;
     test:mirror) ;;
     test:*|preview:*) return 0 ;;
   esac
@@ -308,6 +311,15 @@ _tui_execute() {
       ;;
     detect) cmd_detect || rc=$? ;;
     doctor) cmd_doctor || rc=$? ;;
+    desktop)
+      if [ "$LQD_DRY_RUN" = 1 ] || [ "${LQD_YES:-0}" = 1 ]; then
+        install_lqd || rc=$?
+      else
+        printf '  安装 LQD 桌面版？[y/N] '
+        read -r item || item=''
+        case "$item" in y|Y|yes|YES) install_lqd || rc=$? ;; *) info '已取消' ;; esac
+      fi
+      ;;
     help) if [ "$key" = version ]; then printf 'lqd %s\n' "$LQD_VERSION"; else usage; fi ;;
   esac
   [ "$rc" -eq 0 ] || warn "操作未完成（退出码 $rc）"
@@ -339,7 +351,7 @@ tui_run() {
       q|esc) break ;;
       tab|right) _tui_switch "$(((TUI_TAB + 1) % ${#TUI_TABS[@]}))" ;;
       backtab|left) _tui_switch "$(((TUI_TAB + ${#TUI_TABS[@]} - 1) % ${#TUI_TABS[@]}))" ;;
-      [1-7]) _tui_switch "$((TUI_EVENT - 1))" ;;
+      [1-8]) _tui_switch "$((TUI_EVENT - 1))" ;;
       u) if [ "$TUI_TAB" = 1 ]; then _tui_switch 0; else _tui_switch 1; fi ;;
       m) _tui_switch 2 ;;
       up|k) TUI_CURSOR=$((TUI_CURSOR - 1)) ;;

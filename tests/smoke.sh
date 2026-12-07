@@ -168,6 +168,44 @@ test "$(comp_field zcode 3)" = ide
 test "$(comp_field muse-cli 6)" = muse
 test "$(comp_field workbuddy 3)" = office
 (
+  export HOME="$tmp/desktop-home" XDG_DATA_HOME="$tmp/desktop-data" LQD_DESKTOP_DIR="$tmp/desktop-assets"
+  mkdir -p "$LQD_DESKTOP_DIR"
+  LQD_DRY_RUN=1 LQD_PM=apt LQD_ARCH=amd64 install_lqd | grep -q 'LQD-linux-amd64.deb'
+  LQD_DRY_RUN=1 LQD_PM=dnf LQD_ARCH=arm64 install_lqd | grep -q 'LQD-linux-aarch64.rpm'
+  LQD_DRY_RUN=1 LQD_PM=apk LQD_ARCH=arm64 install_lqd | grep -q 'LQD-linux-arm64.AppImage'
+  test ! -d "$HOME"
+
+  for asset in LQD-linux-amd64.deb LQD-linux-aarch64.rpm LQD-linux-x86_64.AppImage; do
+    printf '#!/bin/sh\nexit 0\n' > "$LQD_DESKTOP_DIR/$asset"
+    sha256sum < "$LQD_DESKTOP_DIR/$asset" > "$LQD_DESKTOP_DIR/$asset.sha256"
+  done
+  native_record="$tmp/native-install"
+  pm_install() {
+    printf '%s\n' "${1##*/}" >> "$native_record"
+    cmp "$1" "$LQD_DESKTOP_DIR/${1##*/}"
+  }
+  LQD_PM=apt LQD_ARCH=amd64 install_lqd
+  LQD_PM=dnf LQD_ARCH=arm64 install_lqd
+  test "$(cat "$native_record")" = $'LQD-linux-amd64.deb\nLQD-linux-aarch64.rpm'
+  LQD_PM=pacman LQD_ARCH=amd64 install_lqd
+  "$HOME/.local/bin/lqd-gui"
+  grep -q '^Exec=' "$XDG_DATA_HOME/applications/lqd-gui.desktop"
+
+  desktop_assets=$LQD_DESKTOP_DIR
+  _download() {
+    case "$3" in
+      https://mirror.example.com/lqd/LQD-linux-x86_64.AppImage*) cp "$desktop_assets/${3##*/}" "$2" ;;
+      *) return 1 ;;
+    esac
+  }
+  LQD_DESKTOP_DIR= LQD_DESKTOP_BASE_URL=https://mirror.example.com/lqd \
+    LQD_PM=pacman LQD_ARCH=amd64 install_lqd
+
+  printf '#!/bin/sh\nexit 1\n' > "$LQD_DESKTOP_DIR/LQD-linux-x86_64.AppImage"
+  if LQD_PM=pacman LQD_ARCH=amd64 install_lqd > "$tmp/unchecked-desktop"; then exit 1; fi
+  "$HOME/.local/bin/lqd-gui"
+)
+(
   LQD_ARCH=arm64
   LQD_LIBC=glibc
   _install_binary() {

@@ -54,14 +54,27 @@ Komi 的 Linux AppImage 当前支持 amd64，安装后运行 `komi-store`。缺�
 
 ### 发布文件
 
-从**当前托管平台**的发布页下载 `lqd.sh` 或 `LQD-*.AppImage`。单文件 CLI 可以直接运行，x64 AppImage 需要先设置执行权限。
+从**当前托管平台**的发布页可以下载单文件 CLI 和 amd64、arm64 的桌面安装包。
 
 ```bash
 bash ./lqd.sh install orca
 bash ./lqd.sh install magpie
-chmod +x ./LQD-0.1.0-x86_64.AppImage
-./LQD-0.1.0-x86_64.AppImage
 ```
+
+### 自动安装 LQD 桌面版
+
+在终端工作区按 `8` 或点击「LQD」，选择「安装 LQD 桌面版」。APT 系统使用 deb，DNF、YUM、Zypper 系统使用 rpm，其余 Linux 系统使用 AppImage。
+
+```bash
+lqd install-lqd --dry-run   # 预览当前系统选择的安装包
+lqd install-lqd             # 安装 LQD 桌面版
+```
+
+安装后可从应用菜单启动 LQD，或执行 `lqd-gui`。AppImage 安装在 `~/.local/bin/lqd-gui`，需要兼容 Electron 的 glibc 环境和图形桌面。缺少 FUSE 时可运行 `APPIMAGE_EXTRACT_AND_RUN=1 ~/.local/bin/lqd-gui`。
+
+桌面安装包和同名 `.sha256` 需来自同一份发布。默认使用上游 GitHub Release，支持用 `LQD_DESKTOP_DIR=./assets` 指向本地包，或用 `LQD_DESKTOP_BASE_URL=https://mirror.example.com/lqd` 改用可信 HTTPS 镜像。
+
+### 安装单文件 CLI
 
 也可以通过安装器安装已下载的单文件，或让安装器从指定的 HTTPS 目录下载 `lqd.sh` 与 `lqd.sh.sha256`。
 
@@ -259,7 +272,7 @@ npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_N
 
 ### 终端工作区 · 键盘和鼠标
 
-顶部有安装、卸载、换源、检测、体检、清单和帮助七个页签。安装、卸载和清单按 AI Agent、编程 IDE、办公助手、应用商店、开发环境和基础工具分组。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`7` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空，`p` 预览。换源页按 `t` 测所选镜像，`p` 预览操作，回车执行。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
+顶部有安装、卸载、换源、检测、体检、清单、帮助和 LQD 八个页签。安装、卸载和清单按 AI Agent、编程 IDE、办公助手、应用商店、开发环境和基础工具分组。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`8` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空，`p` 预览。换源页按 `t` 测所选镜像，`p` 预览操作，回车执行。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
 
 ![LQD 早期终端选单中的组件勾选演示](./docs/screenshots/terminal-tui.gif)
 
@@ -297,16 +310,15 @@ python3 -m http.server --bind 127.0.0.1 --directory ./dist/pages 8000
 bash ./tests/smoke.sh             # 验证测速、回滚与下载校验
 ```
 
-GUI 开发使用仓库里的 CLI。打包前将构建产物复制到 `gui/build/lqd.sh`。
+在 Linux 上安装 Ruby、`binutils`、`patchelf`、`rpm`、`xz-utils` 和原生 FPM，再构建桌面版。脚本会内置 CLI，并为 deb、rpm 和 AppImage 生成校验文件。
 
 ```bash
-cp ./dist/lqd.sh ./gui/build/lqd.sh
-cd ./gui
 export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
 export ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/
-npm ci --registry=https://registry.npmmirror.com
-npm start                        # 开发调试
-npm run dist                     # 构建 Linux x64 AppImage
+gem install fpm --version 1.18.0 --no-document
+npm --prefix ./gui ci --registry=https://registry.npmmirror.com
+bash ./scripts/build-desktop.sh  # 构建当前架构的安装包和校验文件
+npm --prefix ./gui start         # 开发调试
 ```
 
-[GitHub Actions 工作流](./.github/workflows/build.yml) 在 Ubuntu 22.04、24.04 和 Debian 12 容器中测试 CLI，并构建 AppImage。其他托管平台可直接复用以上相对路径命令。
+[GitHub Actions 工作流](./.github/workflows/build.yml) 在 Ubuntu 22.04、24.04 和 Debian 12 容器中测试 CLI，并分别构建 amd64、arm64 的桌面安装包。推送 `v*` 标签后，工作流将安装包和校验文件一同上传到 Release。其他托管平台可直接复用以上相对路径命令。

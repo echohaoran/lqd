@@ -71,21 +71,26 @@ jobs:
           cat ./dist/lqd.sh | bash -s -- detect --json
 
   build-gui:
-    name: 构建 GUI AppImage
-    runs-on: ubuntu-24.04
+    name: 构建 LQD 桌面版 (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+            rpmArch: x86_64
+            appImageArch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            rpmArch: aarch64
+            appImageArch: arm64
     needs: [lint, test]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: 准备脚本
-        run: |
-          ./scripts/build.sh
-          mkdir -p gui/build
-          cp dist/lqd.sh gui/build/lqd.sh
-          chmod +x gui/build/lqd.sh
-          gui/build/lqd.sh version
       - name: 生成图标
         run: |
           if [ ! -f gui/build/icon.png ]; then
@@ -98,26 +103,40 @@ jobs:
         env:
           ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
         run: npm ci --registry=https://registry.npmmirror.com --no-audit --no-fund
-      - name: 打包 AppImage
-        working-directory: gui
-        env:
-          ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
-        run: npx electron-builder --linux AppImage --x64 --publish never
-      - name: 校验产物
+      - name: 安装原生打包工具
         run: |
-          APPIMAGE=$(ls gui/dist/*.AppImage | head -1)
-          echo "产物：$APPIMAGE"
-          ls -lh "$APPIMAGE"
-          chmod +x "$APPIMAGE"
-          # 解开确认脚本已打包
-          "$APPIMAGE" --appimage-extract >/dev/null 2>&1
-          test -f squashfs-root/resources/lqd.sh || { echo "AppImage 内缺少 lqd.sh"; exit 1; }
+          sudo apt-get update -qq
+          sudo apt-get install -y binutils patchelf rpm ruby xz-utils
+          sudo gem install fpm --version 1.18.0 --no-document
+      - name: 打包 deb、rpm 和 AppImage
+        env:
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+          ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
+        run: bash scripts/build-desktop.sh
+      - name: 校验产物
+        working-directory: gui/dist
+        env:
+          DEB_ARCH: ${{ matrix.arch }}
+          RPM_ARCH: ${{ matrix.rpmArch }}
+          APPIMAGE_ARCH: ${{ matrix.appImageArch }}
+        run: |
+          deb="LQD-linux-$DEB_ARCH.deb"
+          rpm="LQD-linux-$RPM_ARCH.rpm"
+          appimage="LQD-linux-$APPIMAGE_ARCH.AppImage"
+          test "$(dpkg-deb -f "$deb" Architecture)" = "$DEB_ARCH"
+          test "$(rpm -qp --qf '%{ARCH}' "$rpm")" = "$RPM_ARCH"
+          dpkg-deb -x "$deb" deb-root
+          bash deb-root/opt/LQD/resources/lqd.sh version
+          rpm -qpl "$rpm" | grep -Fx '/opt/LQD/resources/lqd.sh'
+          "./$appimage" --appimage-extract resources/lqd.sh
           bash squashfs-root/resources/lqd.sh version
-          rm -rf squashfs-root
+          for asset in "$deb" "$rpm" "$appimage"; do
+            sha256sum -c "$asset.sha256"
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: lqd-gui-appimage
-          path: gui/dist/*.AppImage
+          name: lqd-desktop-${{ matrix.arch }}
+          path: gui/dist/LQD-linux-*
           if-no-files-found: error
 
   release:
@@ -136,13 +155,14 @@ jobs:
           cat lqd.sh.sha256
       - uses: actions/download-artifact@v4
         with:
-          name: lqd-gui-appimage
+          pattern: lqd-desktop-*
           path: gui-artifact
+          merge-multiple: true
       - name: 汇总
         run: |
           mkdir -p release
           cp dist/lqd.sh dist/lqd.sh.sha256 release/
-          find gui-artifact -name '*.AppImage' -exec cp {} release/ \;
+          cp gui-artifact/LQD-linux-* release/
           ls -lh release/
       - name: 创建 Release
         uses: softprops/action-gh-release@v2
@@ -155,10 +175,11 @@ jobs:
             ```bash
             bash ./lqd.sh install orca
             bash ./lqd.sh install magpie
+            bash ./lqd.sh install-lqd
             ```
 
             只需要 bash 和 curl，不需要 Go、Node 或任何编译环境。
 
             也可以直接下载：
             - `lqd.sh`：单文件脚本，`bash lqd.sh` 即可
-            - `*.AppImage`：图形界面，`chmod +x` 后双击
+            - `.deb`、`.rpm` 与 `.AppImage`：amd64 和 arm64 图形界面，每个产物附 SHA-256 校验文件

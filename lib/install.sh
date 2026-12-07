@@ -412,6 +412,79 @@ _install_package_file() (
     pm_install "$tmp/$asset"
 )
 
+_install_lqd_appimage() (
+  local image=$1 bin="$HOME/.local/bin" tmp
+  local menu="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  mkdir -p "$bin" "$menu" || return 1
+  tmp=$(mktemp -d "$bin/.lqd-gui.XXXXXXXX") || return 1
+  trap 'rm -rf "$tmp"' EXIT
+  install -m 755 "$image" "$tmp/lqd-gui" &&
+    mv -fT -- "$tmp/lqd-gui" "$bin/lqd-gui" || return 1
+  cat > "$tmp/lqd-gui.desktop" <<'EOF' || return 1
+[Desktop Entry]
+Type=Application
+Name=LQD
+Comment=Linux Quick Deployment
+Exec=sh -c "exec \\"\\$HOME/.local/bin/lqd-gui\\""
+Terminal=false
+Categories=Development;
+EOF
+  install -m 644 "$tmp/lqd-gui.desktop" "$menu/lqd-gui.desktop"
+)
+
+install_lqd() (
+  local ext arch="$LQD_ARCH" asset sha tmp origin url proxy=''
+  local default_origin='https://github.com/echohaoran/lqd/releases/latest/download'
+  local directory="${LQD_DESKTOP_DIR:-}"
+  case "$LQD_PM" in
+    apt) ext=deb ;;
+    dnf|yum|zypper) ext=rpm ;;
+    *) ext=AppImage ;;
+  esac
+  case "$arch:$ext" in
+    amd64:deb|arm64:deb|arm64:AppImage) ;;
+    amd64:*) arch=x86_64 ;;
+    arm64:rpm) arch=aarch64 ;;
+    *) err "LQD 桌面版目前支持 amd64 和 arm64"; return 1 ;;
+  esac
+  asset="LQD-linux-$arch.$ext"
+  if [ "${LQD_DRY_RUN:-0}" = 1 ]; then
+    info "（演练）将安装 $asset"
+    return 0
+  fi
+  if [ "$(uname -s)" != Linux ]; then err "LQD 桌面版仅支持 Linux"; return 1; fi
+
+  if [ -z "$directory" ] && [ -z "${LQD_DESKTOP_BASE_URL:-}" ] &&
+     [ -n "${LQD_ROOT:-}" ] && [ -f "$LQD_ROOT/gui/dist/$asset" ]; then
+    directory="$LQD_ROOT/gui/dist"
+  fi
+  tmp=$(mktemp -d) || return 1
+  trap 'rm -rf "$tmp"' EXIT
+  if [ -n "$directory" ]; then
+    url="${directory%/}/$asset"
+    cp -- "$url.sha256" "$tmp/checksum" || { err "未找到 $asset 的校验文件"; return 1; }
+  else
+    origin="${LQD_DESKTOP_BASE_URL:-$default_origin}"
+    case "$origin" in https://*) ;; *) err "LQD_DESKTOP_BASE_URL 必须使用 HTTPS"; return 1 ;; esac
+    url="${origin%/}/$asset"
+    _download -o "$tmp/checksum" "$url.sha256" ||
+      { err "无法下载 $asset 的校验文件，请检查 Release 或镜像地址"; return 1; }
+    if [ "$origin" = "$default_origin" ]; then proxy="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"; fi
+  fi
+  sha=$(awk 'NR == 1 {print $1; exit}' "$tmp/checksum")
+  [[ "$sha" =~ ^[a-fA-F0-9]{64}$ ]] || { err "LQD 桌面版的 SHA-256 无效"; return 1; }
+  step "获取 $asset"
+  _get_verified "$tmp/$asset" "${sha,,}" "${proxy:+${proxy%/}/$url}" "$url" || return 1
+  if [ "$ext" = AppImage ]; then
+    _install_lqd_appimage "$tmp/$asset" || return 1
+    ok "LQD 已安装，可从应用菜单或 ~/.local/bin/lqd-gui 启动"
+    if [ "$LQD_LIBC" = musl ]; then warn "当前系统使用 musl，运行此 AppImage 需要兼容的 glibc 环境"; fi
+  else
+    chmod 755 "$tmp" && chmod 644 "$tmp/$asset" && pm_install "$tmp/$asset" || return 1
+    ok "LQD 已安装，可从应用菜单或 lqd-gui 启动"
+  fi
+)
+
 _install_workbuddy() {
   local version=5.11.8.45417984 build=2cb2a2cb type arch asset sha
   case "$LQD_PM" in

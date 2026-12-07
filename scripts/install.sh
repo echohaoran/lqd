@@ -91,6 +91,7 @@ printf '\n'
 printf '\n'
 say "下一步："
 say "  lqd                                  打开交互界面"
+say "  lqd install-lqd                      自动安装 LQD 桌面版"
 say "  lqd install node opencode claude      安装组件"
 say "  lqd uninstall <组件>                  卸载组件"
 say "  lqd install orca                      安装 Orca 桌面版"
