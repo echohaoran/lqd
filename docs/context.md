@@ -7,10 +7,13 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - [`lqd`](../lqd) 负责 CLI 调度，无子命令时进入 [`lib/tui.sh`](../lib/tui.sh)。系统检测、组件安装与换源分别由 [`lib/core.sh`](../lib/core.sh)、[`lib/install.sh`](../lib/install.sh) 和 [`lib/mirror.sh`](../lib/mirror.sh) 处理。
 - [Electron 主进程](../gui/main.js) 通过 JSON 调用 CLI。GUI 将系统软件包的提权安装与当前用户的应用安装分开执行。
 - [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[GitHub Actions](../.github/workflows/build.yml) 测试三个 Linux 容器并构建 x64 AppImage，`v*` 标签触发 Release。
+- 从终端管道执行安装器时，通过控制终端打开刚安装的 TUI。无终端环境只执行安装，可用于 CI。
+- [`lib/uninstall.sh`](../lib/uninstall.sh) 为 CLI、TUI 和桌面界面提供卸载。用户目录中的二进制文件通过安装时记录的哈希或已知发布哈希校验。Kiro、Zed 使用 LQD 的应用目录，npm 包使用原用户前缀，Qoder CN 和星火通过 `dpkg --remove` 移除。支持范围及旧版本兼容见 [README](../README.md#卸载组件)。
 - [静态首页](../site/index.html)由 [`scripts/build-pages.sh`](../scripts/build-pages.sh)打包到 `dist/pages`。[Pages 部署工作流](../.github/workflows/pages.yml)注入站点地址和最新正式版产物链接，首页同时提供同站构建的 CLI 和校验文件。
 - README、首页和 favicon 共用[终端 Logo](../gui/build/icon.svg)，支持 SVG 动画的界面会让提示符缓慢变亮和变暗。修改 Logo 外观后，在仓库根目录运行 `rsvg-convert -w 512 -h 512 -o gui/build/icon.png gui/build/icon.svg`，同步桌面安装包的图标。
 - 动态演示由原始 PNG 截图生成。安装 FFmpeg 后运行 `python3 ./scripts/build-demos.py` 可重新生成 GIF。替换原图后需要按新布局核对脚本中的演示区域。首页为启用了减少动态效果的访客提供静态截图。
-- Orca 和 Magpie 使用固定版本和上游 SHA-256。预置文件和自建镜像的目录结构见 [README](../README.md#下载来源)。
+- Orca 使用固定版本的 Linux AppImage，支持预置文件、自建镜像和上游 SHA-256 校验。 [下载来源](../README.md#下载来源)
+- Magpie 使用固定版本的 Linux CLI，优先使用官方分发地址，支持预置文件、自建镜像和上游 SHA-256 校验。 [下载来源](../README.md#下载来源)
 - Hermes Agent 用官方安装脚本与固定上游提交，Git 优先走同提交的 CNB 镜像。OpenClaw、DeepSeek Harness 和 Grok Build 走 npm 镜像。ZCode 和 Google Antigravity CLI 复用支持预置文件和镜像的校验下载流程。
 - Prime Agent 用镜像下载的上游归档和内置安装器，uv 与 Python 运行时走 GitHub 下载镜像，Python 包走阿里云 PyPI。Qwen Code、CodeBuddy Code 和 GitHub Copilot CLI 用 npmmirror。Kimi Code 在 glibc Linux 用国内官方归档，在 Alpine 用 npmmirror。
 - 编程 IDE 包含 Kiro、Qoder CN IDE 和 Zed。Kiro 与 Zed 解包到用户目录，Qoder CN IDE 用国内 OSS 固定版本的 deb 包并通过 APT 安装。预置路径见 [README](../README.md#下载来源)。
@@ -19,6 +22,7 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 ## 验证与适配范围
 
 - [`tests/smoke.sh`](../tests/smoke.sh) 覆盖镜像延迟排序、失败端点、APT deb822 改写、回滚和产物 SHA-256 校验。在 Ubuntu 22.04、24.04 和 Debian 12 容器中已验证构建、CLI 换源演练和安装器。Ubuntu 24.04 arm64 还实测了阿里云测速、换源及索引刷新。
+- 卸载冒烟测试覆盖演练、拒绝删除被替换的二进制、用户 npm 前缀、deb 包和桌面应用目录。Ubuntu 24.04 的伪终端测试验证管道安装后直接打开 TUI、切换卸载、取消和确认。无终端环境验证只执行安装。
 - Hermes Agent、OpenClaw、DeepSeek Harness、ZCode、Grok Build 和 Google Antigravity CLI 已在 Ubuntu 24.04 arm64 中完成安装和重复安装检查。Hermes Agent 使用上游低内存构建模式完成了终端界面与 Web 界面的构建。ZCode 的 Linux 桌面启动待验证。
 - Prime Agent、Qwen Code、Kimi Code、CodeBuddy Code、GitHub Copilot CLI、Kiro IDE、Qoder CN IDE 和 Zed 已在 Ubuntu 24.04 arm64 容器完成安装。Prime Agent 验证了 Python 内核初始化，Kimi Code 另在 Alpine arm64 验证 npm 安装。测试网络出口在香港，三个 IDE 的图形启动及大陆网络部署仍待验证。
 - 在 Ubuntu 24.04 arm64 容器中已完成 Node.js、Orca 和 Magpie 的实际安装。Orca 和 Magpie 的 amd64 产物也已完整下载并通过 SHA-256 校验。LQD 的 Linux x64 AppImage 已从 npmmirror 成功构建，Linux 桌面启动仍待验证。

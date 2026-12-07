@@ -6,7 +6,7 @@
 TUI_CURSOR=0
 TUI_SELECTED=""
 TUI_KEYS=()
-TUI_STAGE=select
+TUI_MODE=install
 
 _tui_init() {
   # 读取终端尺寸
@@ -24,7 +24,7 @@ _tui_cleanup() {
 # 读一个按键，输出键名
 _tui_readkey() {
   local k
-  IFS= read -rsn1 k
+  if ! IFS= read -rsn1 k; then echo q; return; fi
   if [ "$k" = $'\033' ]; then
     local k2 k3
     IFS= read -rsn1 -t 0.01 k2
@@ -50,7 +50,11 @@ _tui_load() {
   while IFS='|' read -r key name kind desc _pkg bin _nn _manual; do
     [ -z "$key" ] && continue
     installed=0
-    comp_installed "$key" && installed=1
+    if [ "$TUI_MODE" = uninstall ]; then
+      uninstall_target "$key" >/dev/null || continue
+    else
+      comp_installed "$key" && installed=1
+    fi
     TUI_KEYS+=("$key|$name|$kind|$desc|$installed")
   done <<EOF
 $LQD_COMPONENTS
@@ -77,6 +81,8 @@ _tui_draw() {
   local i=0 line key name kind desc installed
   local out=""
   local kind_label last_kind=""
+  local action=安装 switch=卸载
+  if [ "$TUI_MODE" = uninstall ]; then action=卸载; switch=安装; fi
   # 给页头、页脚和分组标题预留空间。
   local visible=$((TUI_ROWS - 11)) first=0
   if [ "$TUI_CURSOR" -ge "$visible" ]; then first=$((TUI_CURSOR - visible + 1)); fi
@@ -85,9 +91,12 @@ _tui_draw() {
   out+="${C_BOLD} LQD · Linux Quick Deployment${C_RESET}"$'\033[K\n'
   out+="${C_DIM} ${LQD_OS_NAME} · ${LQD_ARCH} · ${LQD_PM}${C_RESET}"$'\033[K\n'
   out+=$'\033[K\n'
-  out+="${C_DIM} 空格 选择 · a 全选 · Enter 开始安装 · q 退出${C_RESET}"$'\033[K\n'
+  out+="${C_DIM} 空格 选择 · a 全选 · Enter ${action} · u 切换${switch} · q 退出${C_RESET}"$'\033[K\n'
   out+=$'\033[K\n'
 
+  if [ "${#TUI_KEYS[@]}" -eq 0 ]; then
+    out+=" 当前没有可卸载的组件"$'\033[K\n'
+  fi
   for line in "${TUI_KEYS[@]}"; do
     if [ "$i" -lt "$first" ]; then
       i=$((i + 1))
@@ -154,6 +163,7 @@ _tui_select() {
       up|k)   [ "$TUI_CURSOR" -gt 0 ] && TUI_CURSOR=$((TUI_CURSOR - 1)) ;;
       down|j) [ "$TUI_CURSOR" -lt $((n - 1)) ] && TUI_CURSOR=$((TUI_CURSOR + 1)) ;;
       space|x)
+        [ "$n" -gt 0 ] || continue
         local line key installed
         line=${TUI_KEYS[$TUI_CURSOR]}
         IFS='|' read -r key _ _ _ installed <<< "$line"
@@ -178,6 +188,12 @@ _tui_select() {
         local count
         count=$(printf '%s' "$TUI_SELECTED" | wc -w)
         [ "$count" -gt 0 ] && return 0
+        ;;
+      u)
+        if [ "$TUI_MODE" = install ]; then TUI_MODE=uninstall; else TUI_MODE=install; fi
+        TUI_CURSOR=0
+        TUI_SELECTED=""
+        _tui_load
         ;;
       q|esc)
         return 1
@@ -204,11 +220,16 @@ tui_run() {
   if _tui_select; then
     _tui_cleanup
     trap - EXIT INT TERM
+    local -a keys
+    read -r -a keys <<< "$TUI_SELECTED"
+    if [ "$TUI_MODE" = uninstall ]; then
+      cmd_uninstall "${keys[@]}"
+      return $?
+    fi
     printf '\n'
     info "开始安装：$TUI_SELECTED"
     printf '\n'
-    # shellcheck disable=SC2086
-    install_many $TUI_SELECTED
+    install_many "${keys[@]}"
     local rc=$?
     printf '\n'
     if [ $rc -eq 0 ]; then

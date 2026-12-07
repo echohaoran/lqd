@@ -3,7 +3,8 @@
 #
 # 用法：
 #   ./lqd
-#   ./lqd install node claude orca magpie
+#   ./lqd install orca
+#   ./lqd install magpie
 #
 # 只依赖 bash 4+ 与 curl，不需要任何额外环境。
 
@@ -31,6 +32,8 @@ if [ -n "$LQD_ROOT" ]; then
   . "$LQD_ROOT/lib/mirror.sh"
   # shellcheck source=lib/install.sh
   . "$LQD_ROOT/lib/install.sh"
+  # shellcheck source=lib/uninstall.sh
+  . "$LQD_ROOT/lib/uninstall.sh"
   # shellcheck source=lib/tui.sh
   . "$LQD_ROOT/lib/tui.sh"
 fi
@@ -46,6 +49,7 @@ usage() {
   lqd                              打开交互界面
   lqd install <组件...>            安装组件
   lqd install --all                安装全部
+  lqd uninstall <组件...>          卸载可识别的组件
   lqd detect                       检测系统
   lqd doctor                       环境体检
   lqd mirror <源>                  切换镜像源
@@ -55,9 +59,9 @@ usage() {
   lqd version                      显示版本
 
 组件：
-  Agent：opencode  pi  codex  claude  orca  magpie
-         hermes-agent  openclaw  deepseek-harness  zcode  grok  antigravity
-         prime-agent  qwen-code  kimi-code  codebuddy-code  copilot-cli
+  Agent：opencode  pi  codex  claude  orca  hermes-agent  openclaw
+         deepseek-harness  zcode  grok  antigravity  magpie  prime-agent
+         qwen-code  kimi-code  codebuddy-code  copilot-cli
   编程 IDE：kiro  qoder-cn  zed
   应用商店：komi-store  spark-store
   开发：node  python  rust  go  git  docker
@@ -70,6 +74,9 @@ usage() {
 
 示例：
   lqd install node opencode claude
+  lqd install orca
+  lqd install magpie
+  lqd uninstall orca --dry-run
   lqd mirror --auto
   lqd mirror aliyun --dry-run
 
@@ -159,23 +166,27 @@ EOF
 
 cmd_doctor() {
   detect_system
-  local json_parts="" first=1 key name kind desc _pkg bin _nn _manual installed version
-  while IFS='|' read -r key name kind desc _pkg bin _nn _manual; do
-    [ -z "$key" ] && continue
-    installed=false; version=""
-    if comp_installed "$key"; then
-      installed=true
-      version=$(comp_version "$bin")
-    fi
-    [ $first -eq 1 ] || json_parts+=","
-    first=0
-    json_parts+=$(printf '{"key":"%s","name":"%s","kind":"%s","installed":%s,"version":"%s"}' \
-      "$key" "$name" "$kind" "$installed" "$(_json_escape "$version")")
+  local key name kind desc _pkg bin _nn _manual
+  if [ "$LQD_JSON" = "1" ]; then
+    local json_parts="" first=1 installed version removal target
+    while IFS='|' read -r key name kind desc _pkg bin _nn _manual; do
+      [ -z "$key" ] && continue
+      installed=false; version=""; removal=""
+      if comp_installed "$key"; then
+        installed=true
+        version=$(comp_version "$bin")
+      fi
+      if target=$(uninstall_target "$key"); then
+        removal=user
+        [[ "$target" == deb\|* ]] && removal=system
+      fi
+      [ $first -eq 1 ] || json_parts+=","
+      first=0
+      json_parts+=$(printf '{"key":"%s","name":"%s","kind":"%s","installed":%s,"version":"%s","removal":"%s"}' \
+        "$key" "$name" "$kind" "$installed" "$(_json_escape "$version")" "$removal")
   done <<EOF
 $LQD_COMPONENTS
 EOF
-
-  if [ "$LQD_JSON" = "1" ]; then
     result doctor "{\"system\":$(system_json),\"components\":[$json_parts]}"
     return 0
   fi
@@ -266,6 +277,23 @@ EOF
   return $rc
 }
 
+cmd_uninstall() {
+  if [ "$#" -eq 0 ] || [ "${LQD_ALL:-0}" = 1 ]; then
+    err "请指定要卸载的组件，例如 lqd uninstall orca"
+    return 2
+  fi
+  if [ "${LQD_DRY_RUN:-0}" != 1 ] && [ "$(uname -s)" != Linux ]; then
+    err "组件卸载仅支持 Linux"
+    return 1
+  fi
+
+  local key
+  for key in "$@"; do
+    comp_exists "$key" || { err "未知组件：$key"; return 2; }
+  done
+  uninstall_many "$@"
+}
+
 cmd_mirror() {
   detect_system
   local key="${LQD_ARGS[0]:-aliyun}"
@@ -314,6 +342,10 @@ main() {
     install)
       LQD_ARGS=("${LQD_ARGS[@]:1}")
       cmd_install
+      ;;
+    uninstall)
+      detect_system
+      cmd_uninstall "${LQD_ARGS[@]:1}"
       ;;
     detect)   cmd_detect ;;
     doctor)   cmd_doctor ;;

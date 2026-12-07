@@ -3,6 +3,7 @@
 const state = {
   components: [],
   selected: new Set(),
+  componentAction: 'install',
   system: null,
   mirror: 'aliyun',
   busy: false,
@@ -62,7 +63,7 @@ function renderSystem() {
   }
 }
 
-// 用 doctor 拿到已装状态与版本。
+// 用 doctor 拿到安装状态、版本和可用的卸载方式。
 async function refreshInstalled() {
   const data = await window.lqd.doctor();
   if (!data || !data.components) return;
@@ -71,7 +72,12 @@ async function refreshInstalled() {
     ...c,
     installed: map.get(c.key)?.installed ?? false,
     version: map.get(c.key)?.version ?? '',
+    removal: map.get(c.key)?.removal ?? '',
   }));
+}
+
+function canSelect(component) {
+  return state.componentAction === 'uninstall' ? Boolean(component.removal) : !component.installed;
 }
 
 function renderComponents() {
@@ -79,23 +85,24 @@ function renderComponents() {
   wrap.textContent = '';
   let lastKind = null;
   for (const c of state.components) {
+    if (state.componentAction === 'uninstall' && !c.removal) continue;
     if (c.kind !== lastKind) {
       lastKind = c.kind;
       wrap.appendChild(el('div', 'group-label', KIND_LABEL[c.kind] || c.kind));
     }
     const row = el('label', 'comp');
-    if (c.installed) row.classList.add('installed');
+    if (c.installed && !canSelect(c)) row.classList.add('installed');
     if (state.selected.has(c.key)) row.classList.add('selected');
 
     const cb = el('input');
     cb.type = 'checkbox';
     cb.checked = state.selected.has(c.key);
-    cb.disabled = c.installed || state.busy;
+    cb.disabled = !canSelect(c) || state.busy;
     cb.addEventListener('change', () => {
       if (cb.checked) state.selected.add(c.key);
       else state.selected.delete(c.key);
       row.classList.toggle('selected', cb.checked);
-      updateInstallButton();
+      updateComponentControls();
     });
 
     const meta = el('div', 'meta');
@@ -111,17 +118,26 @@ function renderComponents() {
     row.appendChild(meta);
     wrap.appendChild(row);
   }
-  updateInstallButton();
+  if (state.componentAction === 'uninstall' && !wrap.childElementCount) {
+    wrap.appendChild(el('p', 'desc', '当前没有可卸载的组件'));
+  }
+  updateComponentControls();
 }
 
-function updateInstallButton() {
+function updateComponentControls() {
   const n = state.selected.size;
+  const removing = state.componentAction === 'uninstall';
+  const action = removing ? '卸载' : '安装';
   const btn = $('#installBtn');
   btn.disabled = n === 0 || state.busy || state.mirrorBusy;
-  btn.textContent = state.busy ? '安装中…' : n ? `开始安装（${n}）` : '开始安装';
+  btn.textContent = state.busy ? `${action}中…` : n ? `开始${action}（${n}）` : `开始${action}`;
+  $('#componentMode').textContent = removing ? '切换到安装' : '切换到卸载';
+  for (const id of ['componentMode', 'selectAll', 'clearAll']) {
+    $(`#${id}`).disabled = state.busy;
+  }
   $('#hint').textContent = state.busy
     ? '正在执行，请勿关闭窗口'
-    : n ? '将自动处理依赖' : '选择要安装的组件';
+    : removing ? '保留用户配置和共享依赖' : n ? '将自动处理依赖' : '选择要安装的组件';
 }
 
 function appendLog(container, text, cls) {
@@ -146,20 +162,25 @@ function classify(ev) {
   return '';
 }
 
-async function doInstall() {
+async function runComponentAction() {
   const keys = [...state.selected];
   if (!keys.length || state.busy || state.mirrorBusy) return;
 
+  const command = state.componentAction;
+  const removing = command === 'uninstall';
+  const action = removing ? '卸载' : '安装';
   const names = state.components.filter((c) => state.selected.has(c.key)).map((c) => c.name);
+  const detail = removing ? '保留用户配置和共享依赖。' : '系统级组件可能需要管理员权限。';
   const ok = await window.lqd.confirm({
-    title: '确认安装',
-    message: `将安装：${names.join('、')}\n\n系统级组件可能需要管理员权限。`,
+    title: `确认${action}`,
+    message: `将${action} ${names.join('、')}\n\n${detail}`,
+    cancelDefault: removing,
   });
   if (!ok) return;
 
   state.busy = true;
-  updateInstallButton();
   renderComponents();
+  $$('.tab').find((tab) => tab.dataset.tab === 'install').click();
   $('#log').textContent = '';
 
   const off = window.lqd.onEvent((ev) => {
@@ -169,18 +190,21 @@ async function doInstall() {
   const nodeUsesPackageManager = state.system?.packageManager === 'apk' || state.system?.libc === 'musl';
   const systemKeys = ['python', 'git', 'docker', 'build-essential', 'spark-store', 'qoder-cn'];
   if (nodeUsesPackageManager) systemKeys.push('node');
-  const toInstall = new Set(keys);
-  if (nodeUsesPackageManager && state.components.some((c) => c.needsNode && toInstall.has(c.key))) {
-    if (!state.components.find((c) => c.key === 'node')?.installed) toInstall.add('node');
+  const targets = new Set(keys);
+  if (!removing && nodeUsesPackageManager && state.components.some((c) => c.needsNode && targets.has(c.key))) {
+    if (!state.components.find((c) => c.key === 'node')?.installed) targets.add('node');
   }
   const privileged = state.system?.isRoot === false ? window.lqd.runPrivileged : window.lqd.run;
-  const system = [...toInstall].filter((key) => systemKeys.includes(key));
-  const user = [...toInstall].filter((key) => !systemKeys.includes(key));
+  const needsPrivilege = (key) => removing
+    ? state.components.find((c) => c.key === key)?.removal === 'system'
+    : systemKeys.includes(key);
+  const system = [...targets].filter(needsPrivilege);
+  const user = [...targets].filter((key) => !needsPrivilege(key));
   let failed = false;
   try {
     for (const [group, run] of [[system, privileged], [user, window.lqd.run]]) {
       if (!group.length) continue;
-      const { code, stderr } = await run(['install', ...group]);
+      const { code, stderr } = await run(removing ? [command, '--yes', ...group] : [command, ...group]);
       if (stderr) appendLog('#log', stderr.trim(), 'line-warn');
       if (code !== 0) failed = true;
     }
@@ -190,12 +214,15 @@ async function doInstall() {
   } finally {
     off();
   }
-  appendLog('#log', failed ? '安装结束，有组件未成功' : '全部安装完成', failed ? 'line-err' : 'line-ok');
+  appendLog('#log', failed ? `${action}结束，有组件未成功` : `全部${action}完成`, failed ? 'line-err' : 'line-ok');
 
-  state.busy = false;
   state.selected.clear();
-  await refreshInstalled();
-  renderComponents();
+  try {
+    await refreshInstalled();
+  } finally {
+    state.busy = false;
+    renderComponents();
+  }
 }
 
 function renderMirrors() {
@@ -222,7 +249,7 @@ function renderMirrors() {
   }
   $('#applyMirrorBtn').disabled = state.mirrorBusy || state.mirrorResults.get(state.mirror) === null;
   $('#probeBtn').disabled = state.mirrorBusy;
-  updateInstallButton();
+  updateComponentControls();
 }
 
 async function applyMirror() {
@@ -280,12 +307,17 @@ async function runDoctor() {
 }
 
 function bind() {
-  $('#installBtn').addEventListener('click', doInstall);
+  $('#installBtn').addEventListener('click', runComponentAction);
   $('#applyMirrorBtn').addEventListener('click', applyMirror);
   $('#doctorBtn').addEventListener('click', runDoctor);
 
+  $('#componentMode').addEventListener('click', () => {
+    state.componentAction = state.componentAction === 'install' ? 'uninstall' : 'install';
+    state.selected.clear();
+    renderComponents();
+  });
   $('#selectAll').addEventListener('click', () => {
-    for (const c of state.components) if (!c.installed) state.selected.add(c.key);
+    for (const c of state.components) if (canSelect(c)) state.selected.add(c.key);
     renderComponents();
   });
   $('#clearAll').addEventListener('click', () => {

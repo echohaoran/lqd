@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 从当前检出目录或调用者指定的发布目录安装 LQD。
 #
-# 只做一件事：把 lqd 装到本机，然后交给你。
+# 把 lqd 装到本机，从终端管道运行时直接打开交互界面。
 # 不换源、不改系统配置、不需要 root（默认装到 ~/.local/bin）。
 
 set -euo pipefail
@@ -79,13 +79,22 @@ case ":$PATH:" in
     ;;
 esac
 
+# Bash 从管道读取安装脚本，LQD 的输入需要重新接到控制终端。
+if [ -z "${BASH_SOURCE[0]:-}" ] && [ -t 1 ] && { exec 3<>/dev/tty; } 2>/dev/null; then
+  rm -rf "$TMP"
+  trap - EXIT
+  exec "$BIN_DIR/lqd" <&3 >&3 3>&-
+fi
+
 printf '\n'
 "$BIN_DIR/lqd" version || true
 printf '\n'
 say "下一步："
 say "  lqd                                  打开交互界面"
 say "  lqd install node opencode claude      安装组件"
-say "  lqd install orca magpie              安装 Orca 与 Magpie"
+say "  lqd uninstall <组件>                  卸载组件"
+say "  lqd install orca                      安装 Orca 桌面版"
+say "  lqd install magpie                    安装 Magpie CLI"
 say "  lqd install komi-store               Komi应用商店-Github开源应用推荐"
 say "  lqd install spark-store              星火应用商店-常见国内应用推荐"
 say "  lqd mirror --test                     测试镜像延迟"

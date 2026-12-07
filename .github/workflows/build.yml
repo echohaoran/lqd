@@ -153,7 +153,8 @@ jobs:
             ## 安装
 
             ```bash
-            bash ./lqd.sh install orca magpie
+            bash ./lqd.sh install orca
+            bash ./lqd.sh install magpie
             ```
 
             只需要 bash 和 curl，不需要 Go、Node 或任何编译环境。

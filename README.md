@@ -15,6 +15,7 @@
 <p align="center">
   <a href="#快速安装">🚀 快速安装</a> &nbsp;·&nbsp;
   <a href="#组件与上游友链">📦 组件与友链</a> &nbsp;·&nbsp;
+  <a href="#卸载组件">🗑️ 卸载组件</a> &nbsp;·&nbsp;
   <a href="#检测与换源">⚡ 检测与换源</a> &nbsp;·&nbsp;
   <a href="#功能截图">🎞️ 动态演示</a> &nbsp;·&nbsp;
   <a href="#github-pages-首页">🌐 项目首页</a> &nbsp;·&nbsp;
@@ -28,7 +29,8 @@
 从当前托管平台获取仓库并进入目录。直接运行已有脚本即可使用，也可以安装到 PATH 中。
 
 ```bash
-./lqd install orca magpie            # 安装 Orca 桌面版和 Magpie CLI
+./lqd install orca                   # 安装 Orca 桌面版
+./lqd install magpie                 # 安装 Magpie CLI
 ./lqd install komi-store spark-store # 安装 Komi 与星火应用商店
 ./lqd install opencode codex         # 安装 npm 分发的 Agent CLI
 ./lqd install hermes-agent openclaw deepseek-harness zcode grok antigravity
@@ -37,13 +39,14 @@
 bash ./scripts/install.sh            # 将 LQD 装到 ~/.local/bin
 ```
 
-Orca 的启动命令是 `orca-ide`，Magpie 的启动命令是 `magpie`。若终端找不到命令，可将用户目录加入 PATH。
+- **Orca 桌面版**。运行 `orca-ide` 启动，需要 Linux 图形桌面。缺少 FUSE 时可运行 `APPIMAGE_EXTRACT_AND_RUN=1 orca-ide`。
+- **Magpie CLI**。运行 `magpie` 启动。
+
+若终端找不到命令，可将用户目录加入 PATH。
 
 ```bash
 export PATH="$HOME/.local/bin:$HOME/.local/node/bin:$PATH"
 ```
-
-Orca 需要 Linux 图形桌面。系统缺少 AppImage 所需的 FUSE 时，可用 `APPIMAGE_EXTRACT_AND_RUN=1 orca-ide` 启动。
 
 Komi 的 Linux AppImage 当前支持 amd64，安装后运行 `komi-store`。缺少 FUSE 时，可用 `APPIMAGE_EXTRACT_AND_RUN=1 komi-store` 启动。星火通过 APT 安装上游 `.deb`，支持 amd64 和 arm64，可从桌面应用菜单启动。部分旧版发行版需要先按上游文档安装依赖。 [星火安装说明](https://gitee.com/spark-store-project/spark-store)
 
@@ -54,7 +57,8 @@ Komi 的 Linux AppImage 当前支持 amd64，安装后运行 `komi-store`。缺�
 从**当前托管平台**的发布页下载 `lqd.sh` 或 `LQD-*.AppImage`。单文件 CLI 可以直接运行，x64 AppImage 需要先设置执行权限。
 
 ```bash
-bash ./lqd.sh install orca magpie
+bash ./lqd.sh install orca
+bash ./lqd.sh install magpie
 chmod +x ./LQD-0.1.0-x86_64.AppImage
 ./LQD-0.1.0-x86_64.AppImage
 ```
@@ -67,6 +71,23 @@ LQD_DOWNLOAD_BASE_URL=https://mirror.example.com/lqd/v0.1.0 bash ./scripts/insta
 ```
 
 将示例域名和路径替换为实际发布目录。迁移到 CNB、Gitee 等托管平台时，可原样使用仓库文件和构建脚本。将 `lqd.sh` 与 `lqd.sh.sha256` 一同上传到所选平台的发布目录即可复用下载入口。
+
+从项目首页复制 `curl` 安装命令，在 Linux 终端执行后会直接打开 LQD 交互界面。CI 等无交互终端的环境会完成安装并退出。
+
+## 卸载组件
+
+运行 `lqd` 后按 `u` 切换到卸载，空格选中组件，回车后输入 `y` 确认。桌面 AppImage 也可用「切换到卸载」进入同一操作。
+
+```bash
+lqd uninstall orca --dry-run    # 预览要卸载的组件
+lqd uninstall orca              # 确认后卸载 Orca
+lqd uninstall magpie            # 确认后卸载 Magpie
+lqd uninstall qwen-code --yes   # 在自动化脚本中确认卸载
+```
+
+LQD 支持卸载用户目录内可校验的单文件应用、Kiro 和 Zed、`~/.local` 下的 npm 组件，以及通过 deb 安装的 Qoder CN 和星火。卸载保留用户配置、项目文件和共享依赖。LQD 会检查二进制文件的校验和，自更新或替换过的二进制需要按原安装方式移除。
+
+Hermes Agent、Prime Agent、开发环境和基础工具由上游安装器或系统包管理器管理。先前版本安装的 Antigravity 或 Kimi Code 单文件若缺少校验记录，也需按原安装方式移除。
 
 ## 组件与上游友链
 
@@ -127,7 +148,8 @@ Hermes Agent 安装完成后运行 `hermes setup` 配置模型。Grok 与 Antigr
 - Hermes Agent 使用经过 SHA-256 校验的官方安装脚本，并优先使用包含同一上游版本提交的中文社区 CNB 镜像。可以用 `HERMES_REPO_URL` 指定 Git 镜像。上游安装过程还会下载运行时依赖，浏览器与桌面操作组件在 LQD 安装时跳过。
 - ZCode 从官方 CDN 下载。Antigravity CLI 从 Google 官方分发地址下载，支持 amd64、arm64 的 glibc 和 musl 产物。两者都优先使用预置文件或自建镜像，并校验 SHA-256。Google 下载地址在部分网络下可能访问失败，可把对应产物放在下述镜像目录中。
 - Rust 工具链默认使用中科大镜像，Go 安装包优先从阿里云镜像下载。Docker 使用上游安装器，软件包与仓库走阿里云。可用 `LQD_DOCKER_INSTALLER` 指定自备的安装器路径或 HTTPS URL。
-- Orca 和 Magpie 使用固定版本的上游 Linux 产物，支持 amd64 与 arm64。优先尝试自建镜像。默认 Orca 通过 `gh-proxy.com` 下载，Magpie 优先使用 `usemagpie.ai` 的官方分发地址。镜像下载失败时会尝试上游地址，每次都按上游 SHA-256 校验。
+- Orca 使用固定版本的 Linux AppImage，支持 amd64 与 arm64。先尝试自建镜像，再尝试 `gh-proxy.com` 和上游地址，按上游 SHA-256 校验。
+- Magpie 使用固定版本的 Linux CLI，支持 amd64 与 arm64。先尝试自建镜像，再尝试 `usemagpie.ai` 的官方分发地址、GitHub 下载镜像和上游地址，按上游 SHA-256 校验。
 - Komi 默认通过 GitHub 下载代理获取 AppImage，并按 GitHub 发布的 SHA-256 校验。星火默认从项目的 Gitee 发布页下载 `.deb`，以 LQD 记录的官方发布包 SHA-256 校验。两个组件都优先使用预置文件或自建镜像。
 - 本地预置用 `LQD_RELEASE_DIR=./assets`，HTTPS 镜像用 `LQD_RELEASE_BASE_URL`。保留以下目录层级。`LQD_GITHUB_MIRROR` 可替换 GitHub 下载代理，设为空串可跳过代理。
 
@@ -147,7 +169,8 @@ assets/
 ```
 
 ```bash
-LQD_RELEASE_DIR=./assets ./lqd install orca magpie
+LQD_RELEASE_DIR=./assets ./lqd install orca
+LQD_RELEASE_DIR=./assets ./lqd install magpie
 ```
 
 其他组件使用同一目录规则。Hermes Agent 安装脚本放在 `hermes-agent/v0.23.6/install.sh`，ZCode 放在 `zcode/4.1.2/ZCode-4.1.2-linux-{x64,arm64}.AppImage`，Antigravity 放在 `antigravity/1.5.25/cli_linux_{x64,arm64}{,_musl}.tar.gz`。花括号表示按架构和 libc 选择对应文件名。

@@ -30,6 +30,7 @@ cp "$fixture" "$tmp/original"
 . ./lib/core.sh
 . ./lib/mirror.sh
 . ./lib/install.sh
+. ./lib/uninstall.sh
 LQD_OS_ID=ubuntu
 LQD_OS_FAMILY=debian
 LQD_PM=apt
@@ -122,6 +123,45 @@ done
   _install_binary antigravity agy test agy.tar.gz "$sha" antigravity
   cmp "$tmp/antigravity" "$HOME/.local/bin/agy"
   "$HOME/.local/bin/agy"
+  LQD_DRY_RUN=1 uninstall_many antigravity > "$tmp/uninstall-plan"
+  grep -q '将卸载' "$tmp/uninstall-plan"
+  test -x "$HOME/.local/bin/agy"
+  if uninstall_many antigravity </dev/null > "$tmp/uninstall-no-confirmation"; then exit 1; fi
+  test -x "$HOME/.local/bin/agy"
+
+  printf '#!/bin/sh\nexit 42\n' > "$HOME/.local/bin/agy"
+  if LQD_YES=1 uninstall_many antigravity > "$tmp/uninstall-modified"; then exit 1; fi
+  test -x "$HOME/.local/bin/agy"
+  cp "$tmp/antigravity" "$HOME/.local/bin/agy"
+  mkdir -p "$HOME/.config/antigravity"
+  touch "$HOME/.config/antigravity/settings"
+  LQD_YES=1 uninstall_many antigravity
+  LQD_YES=1 uninstall_many antigravity
+  test ! -e "$HOME/.local/bin/agy"
+  test ! -e "$HOME/.local/share/lqd/binaries/antigravity.sha256"
+  test -f "$HOME/.config/antigravity/settings"
+)
+(
+  export HOME="$tmp/npm-home"
+  mkdir -p "$HOME/.local/lib/node_modules/@xai-official/grok"
+  touch "$HOME/.local/lib/node_modules/@xai-official/grok/package.json"
+  npm() {
+    test "$*" = "uninstall --global --prefix $HOME/.local --ignore-scripts @xai-official/grok"
+  }
+  LQD_YES=1 uninstall_many grok
+)
+(
+  export HOME="$tmp/legacy-home"
+  mkdir -p "$HOME/.local/bin"
+  cp "$tmp/antigravity" "$HOME/.local/bin/orca-ide"
+  cp "$tmp/antigravity" "$HOME/.local/bin/magpie"
+  release_sha=$(sha256sum < "$tmp/antigravity")
+  _binary_release_sha() { printf '%s\n' "${release_sha%% *}"; }
+  LQD_YES=1 uninstall_many orca
+  test ! -e "$HOME/.local/bin/orca-ide"
+  test -f "$HOME/.local/bin/magpie"
+  LQD_YES=1 uninstall_many magpie
+  test ! -e "$HOME/.local/bin/magpie"
 )
 (
   dpkg-query() {
@@ -137,6 +177,11 @@ done
   qoder_status=installed
   comp_installed qoder-cn
   test "$(comp_version qoder-cn-ide)" = 1.43.0
+  priv() {
+    test "$*" = 'dpkg --remove qoder-cn-ide' && qoder_status=config-files
+  }
+  LQD_YES=1 uninstall_many qoder-cn
+  if comp_installed qoder-cn; then exit 1; fi
 )
 (
   export HOME="$tmp/ide-home" LQD_RELEASE_DIR="$tmp/releases"
@@ -153,6 +198,13 @@ done
   _install_app_tree kiro test kiro.tar.gz "$sha" Kiro bin/kiro kiro
   test "$(readlink "$HOME/.local/bin/kiro")" = ../share/lqd/apps/kiro-test/bin/kiro
   "$HOME/.local/bin/kiro"
+  ln -s "$tmp/Kiro/bin/kiro" "$HOME/.local/bin/zed"
+  if LQD_YES=1 uninstall_many zed > "$tmp/uninstall-foreign-tree"; then exit 1; fi
+  test -L "$HOME/.local/bin/zed"
+  test -x "$tmp/Kiro/bin/kiro"
+  LQD_YES=1 uninstall_many kiro
+  test ! -L "$HOME/.local/bin/kiro"
+  test ! -d "$HOME/.local/share/lqd/apps/kiro-test"
 )
 (
   _get_release() {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="LQD 为 Linux 安装 AI Agent、编程 IDE、应用商店和开发工具，并提供镜像测速、换源与环境体检。">
+  <meta name="description" content="LQD 为 Linux 安装和卸载 AI Agent、编程 IDE、应用商店和开发工具，并提供镜像测速、换源与环境体检。">
   <meta name="theme-color" content="#111113">
   <title>LQD · Linux Quick Deployment</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./assets/icon.svg">
@@ -36,7 +36,7 @@
           </div>
           <div class="command" id="install">
             <div class="command-head">
-              <span id="command-label">终端安装</span>
+              <span id="command-label">安装并打开 LQD</span>
               <button id="copy" type="button" disabled>复制命令</button>
             </div>
             <code id="command" aria-labelledby="command-label" tabindex="0"></code>
@@ -66,7 +66,7 @@
         <article class="download-card">
           <div class="download-label">命令行 · 终端选单</div>
           <h3>单文件 CLI</h3>
-          <p>使用 Bash 运行 <code>lqd.sh</code>。可检测系统、安装组件、测速并切换镜像。</p>
+          <p>使用 Bash 运行 <code>lqd.sh</code>。可检测系统、安装或卸载组件、测速并切换镜像。</p>
           <div class="download-actions">
             <a class="button button-main" id="download-cli" href="./downloads/lqd.sh" download>下载 lqd.sh</a>
             <a class="text-link" id="download-sha" href="./downloads/lqd.sh.sha256">SHA-256</a>
@@ -75,7 +75,7 @@
         <article class="download-card">
           <div class="download-label">图形界面 · Linux x86_64</div>
           <h3>桌面 AppImage</h3>
-          <p>在桌面上勾选组件、查看安装日志、测试镜像延迟和运行环境体检。</p>
+          <p>在桌面上勾选要安装或卸载的组件、查看操作日志、测试镜像延迟和运行环境体检。</p>
           <div class="download-actions">
             <a class="button button-outline" id="download-gui" hidden>下载 AppImage</a>
             <span class="unavailable" id="gui-status">请查看 GitHub Releases 获取 AppImage。</span>
@@ -87,9 +87,10 @@
     <section class="section feature-section" id="features" aria-labelledby="features-title">
       <div class="wrap feature-layout">
         <div>
-          <h2 id="features-title">安装、测速、体检</h2>
+          <h2 id="features-title">组件管理、测速、体检</h2>
           <dl class="features">
             <div><dt>安装常用工具</dt><dd>支持 Prime Agent、Qwen Code、Kimi Code、Codex 等 AI Agent，Kiro、Qoder CN、Zed 等编程 IDE，以及 Komi、星火和常用开发环境。</dd></div>
+            <div><dt>卸载组件</dt><dd>终端里按 <kbd>u</kbd> 切换到卸载，也可运行 <code>lqd uninstall orca --dry-run</code> 预览。卸载保留用户配置和共享依赖。</dd></div>
             <div><dt>测速后再换源</dt><dd>测量当前发行版仓库的响应时间。换源前备份配置，索引刷新失败时回滚。</dd></div>
             <div><dt>检查当前环境</dt><dd>查看发行版、架构、包管理器和组件版本。支持通过 <code>--dry-run</code> 预览安装与换源。</dd></div>
           </dl>

@@ -13,8 +13,8 @@ trap 'rm -f "$TMP_LIBS"' EXIT
 
 mkdir -p "$OUT_DIR"
 
-# 拼接库文件（顺序有依赖：core → mirror → install → tui）
-for f in core mirror install tui; do
+# 按依赖顺序拼接库文件。
+for f in core mirror install uninstall tui; do
   {
     printf '\n# ===== lib/%s.sh =====\n' "$f"
     cat "$ROOT/lib/$f.sh"

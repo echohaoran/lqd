@@ -88,7 +88,7 @@ _download() {
 
 _verify_sha256() {
   local actual
-  actual=$(sha256sum "$1") || return 1
+  actual=$(sha256sum < "$1") || return 1
   [ "${actual%% *}" = "$2" ]
 }
 
@@ -121,8 +121,8 @@ _get_release() {
 _install_binary() (
   local key=$1 bin=$2 version=$3 asset=$4 sha=$5 member=$6
   shift 6
-  local tmp executable
-  mkdir -p "$HOME/.local/bin" || return 1
+  local tmp executable receipt="$HOME/.local/share/lqd/binaries"
+  mkdir -p "$HOME/.local/bin" "$receipt" || return 1
   tmp=$(mktemp -d "$HOME/.local/bin/.lqd.XXXXXXXX") || return 1
   trap 'rm -rf "$tmp"' EXIT
   executable="$tmp/$asset"
@@ -131,7 +131,9 @@ _install_binary() (
     tar -xOzf "$executable" "$member" > "$tmp/executable" || return 1
     executable="$tmp/executable"
   fi
-  chmod 755 "$executable" &&
+  sha256sum < "$executable" > "$tmp/sha256" &&
+    chmod 755 "$executable" &&
+    mv -f "$tmp/sha256" "$receipt/$key.sha256" &&
     mv -f "$executable" "$HOME/.local/bin/$bin"
 )
 
@@ -143,23 +145,34 @@ _install_release() {
     "$upstream" "${mirror:+${mirror%/}/$url}" "$url"
 }
 
+# 原样安装的发布文件可直接校验，兼容还没有安装记录的旧版本。
+_binary_release_sha() {
+  case "$1:$LQD_ARCH" in
+    orca:amd64) printf '%s\n' d3fcce252ed6c708f08bcd057f45a2e14e00b375461fab5f389b7ff20694b053 ;;
+    orca:arm64) printf '%s\n' bec7273b279b51d3df6e095027e3ed1f245a90bcd149a5c55a953ad4f4a3aae0 ;;
+    magpie:amd64) printf '%s\n' 03f6effec4a192a3b9c08e3c8be1ec0a89bfa618cb87c915ae4fc8240f6cd9b7 ;;
+    magpie:arm64) printf '%s\n' 37456e822d6ffa6d1611c999ca75e3b8d089bc21a99888de475824bcb846b9eb ;;
+    zcode:amd64) printf '%s\n' 50b4ef19ddc6dde1936a27be52810441b07c225ef3bd3c05e790ca399a5d7568 ;;
+    zcode:arm64) printf '%s\n' 62630cbe10b4d3fbe4319ad2072ff9da1492af0a17dc452a710d7480f5fd05d4 ;;
+    komi-store:amd64) printf '%s\n' 0244dcc248119a314d9a081ec6fcd806b6bdb4362c569c83e4aac0d77a33846b ;;
+    *) return 1 ;;
+  esac
+}
+
 _install_orca() {
   local asset sha
   case "$LQD_ARCH" in
-    amd64) asset=orca-linux.AppImage; sha=d3fcce252ed6c708f08bcd057f45a2e14e00b375461fab5f389b7ff20694b053 ;;
-    arm64) asset=orca-linux-arm64.AppImage; sha=bec7273b279b51d3df6e095027e3ed1f245a90bcd149a5c55a953ad4f4a3aae0 ;;
+    amd64) asset=orca-linux.AppImage ;;
+    arm64) asset=orca-linux-arm64.AppImage ;;
     *) err "Orca 暂无适用于 $LQD_ARCH 的 Linux 产物"; return 1 ;;
   esac
+  sha=$(_binary_release_sha orca)
   _install_release orca orca-ide v1.4.294 "$asset" "$sha" stablyai/orca
 }
 
 _install_magpie() {
   local sha version=v0.1.5867 asset="magpie-cli-linux-$LQD_ARCH"
-  case "$LQD_ARCH" in
-    amd64) sha=03f6effec4a192a3b9c08e3c8be1ec0a89bfa618cb87c915ae4fc8240f6cd9b7 ;;
-    arm64) sha=37456e822d6ffa6d1611c999ca75e3b8d089bc21a99888de475824bcb846b9eb ;;
-    *) err "Magpie 暂无适用于 $LQD_ARCH 的 Linux 产物"; return 1 ;;
-  esac
+  sha=$(_binary_release_sha magpie) || { err "Magpie 暂无适用于 $LQD_ARCH 的 Linux 产物"; return 1; }
   _install_release magpie magpie "$version" "$asset" "$sha" yetone/magpie-releases \
     "https://usemagpie.ai/files/$version/$asset"
 }
@@ -190,14 +203,15 @@ _install_hermes_agent() (
 _install_zcode() {
   local version=4.1.2 arch sha asset
   case "$LQD_ARCH" in
-    amd64) arch=x64; sha=50b4ef19ddc6dde1936a27be52810441b07c225ef3bd3c05e790ca399a5d7568 ;;
-    arm64) arch=arm64; sha=62630cbe10b4d3fbe4319ad2072ff9da1492af0a17dc452a710d7480f5fd05d4 ;;
+    amd64) arch=x64 ;;
+    arm64) arch=arm64 ;;
     *) err "ZCode 暂无适用于 $LQD_ARCH 的 Linux AppImage"; return 1 ;;
   esac
   if [ "$LQD_LIBC" = musl ]; then
     err "ZCode 的 Linux AppImage 需要 glibc"
     return 1
   fi
+  sha=$(_binary_release_sha zcode)
   asset="ZCode-$version-linux-$arch.AppImage"
   _install_binary zcode zcode "$version" "$asset" "$sha" '' \
     "https://cdn-zcode.z.ai/zcode/electron/releases/$version/linux-$arch/$asset"
@@ -376,12 +390,13 @@ _install_qoder_cn() {
 }
 
 _install_komi_store() {
-  if [ "$LQD_ARCH" != amd64 ]; then
+  local sha
+  if ! sha=$(_binary_release_sha komi-store); then
     err "Komi 应用商店目前只发布 Linux amd64 安装包"
     return 1
   fi
   _install_release komi-store komi-store v1.9.4 Komi-Store-x86_64.AppImage \
-    0244dcc248119a314d9a081ec6fcd806b6bdb4362c569c83e4aac0d77a33846b komi-store/komi-store
+    "$sha" komi-store/komi-store
 }
 
 _install_spark_store() {

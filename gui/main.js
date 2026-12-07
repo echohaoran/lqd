@@ -151,11 +151,11 @@ ipcMain.handle('lqd:openExternal', async (_e, url) => {
   if (/^https?:\/\//.test(url)) await shell.openExternal(url);
 });
 
-ipcMain.handle('lqd:confirm', async (_e, { title, message }) => {
+ipcMain.handle('lqd:confirm', async (_e, { title, message, cancelDefault }) => {
   const r = await dialog.showMessageBox(win, {
     type: 'question',
     buttons: ['取消', '继续'],
-    defaultId: 1,
+    defaultId: cancelDefault ? 0 : 1,
     cancelId: 0,
     title,
     message,
