@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">&gt;LQD</title>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="#18181c" stroke="#51515a" stroke-width="3"/>
+  <path d="M3 19h58" stroke="#51515a" stroke-width="2"/>
+  <circle cx="11" cy="11" r="2" fill="#ff635b"/>
+  <circle cx="18" cy="11" r="2" fill="#8d8b94"/>
+  <circle cx="25" cy="11" r="2" fill="#8d8b94"/>
+  <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m8.5 31 6 7-6 7" stroke="#ff635b"/>
+    <g stroke="#f7f5f2">
+      <path d="M21 30v16h7.5"/>
+      <rect x="33" y="30" width="9" height="16" rx="4.5"/>
+      <path d="m39 42.5 4.5 5"/>
+      <path d="M48.5 30H51a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5h-2.5z"/>
+    </g>
+  </g>
+</svg>

@@ -27,8 +27,6 @@ code { font-family: var(--mono); }
 
 .topbar { border-bottom: 1px solid var(--line); }
 .nav { min-height: 4.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.brand { display: inline-flex; align-items: center; gap: .65rem; font: 700 1rem var(--mono); letter-spacing: .065em; }
-.brand img { border-radius: .45rem; }
 .nav nav { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2rem); }
 .nav nav a { color: var(--muted); font-size: .9rem; }
 .nav nav a:hover { color: var(--ink); }

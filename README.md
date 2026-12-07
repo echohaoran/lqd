@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./gui/build/icon.png" width="96" height="96" alt="LQD 终端图标">
+  <img src="./gui/build/icon.svg" width="96" height="96" alt="&gt;LQD 终端图标">
 </p>
 
 <h1 align="center">LQD · Linux Quick Deployment</h1>

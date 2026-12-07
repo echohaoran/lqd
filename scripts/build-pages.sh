@@ -16,7 +16,7 @@ fi
 
 mkdir -p "$OUT/assets" "$OUT/downloads"
 cp "$ROOT/site/"{index.html,style.css,app.js} "$ROOT/LICENSE" "$OUT/"
-cp "$ROOT/gui/build/icon.png" "$ROOT/docs/screenshots/"{gui-mirror,terminal-tui}.png "$OUT/assets/"
+cp "$ROOT/gui/build/icon.svg" "$ROOT/docs/screenshots/"{gui-mirror,terminal-tui}.png "$OUT/assets/"
 "$ROOT/scripts/build.sh"
 cp "$ROOT/dist/lqd.sh" "$OUT/downloads/lqd.sh"
 (
