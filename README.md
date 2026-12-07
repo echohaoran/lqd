@@ -16,6 +16,7 @@
   <a href="#快速安装">🚀 快速安装</a> &nbsp;·&nbsp;
   <a href="#组件与上游友链">📦 组件与友链</a> &nbsp;·&nbsp;
   <a href="#卸载组件">🗑️ 卸载组件</a> &nbsp;·&nbsp;
+  <a href="#系统配置">⚙️ 系统配置</a> &nbsp;·&nbsp;
   <a href="#检测与换源">⚡ 检测与换源</a> &nbsp;·&nbsp;
   <a href="#功能截图">🎞️ 动态演示</a> &nbsp;·&nbsp;
   <a href="#github-pages-首页">🌐 项目首页</a> &nbsp;·&nbsp;
@@ -98,7 +99,7 @@ lqd uninstall magpie            # 确认后卸载 Magpie
 lqd uninstall qwen-code --yes   # 在自动化脚本中确认卸载
 ```
 
-LQD 支持卸载用户目录内可校验的单文件应用、Kiro 和 Zed、`~/.local` 下的 npm 组件，以及通过包管理器安装的 Qoder CN、星火和 WorkBuddy。卸载保留用户配置、项目文件和共享依赖。LQD 会检查二进制文件的校验和，自更新或替换过的二进制需要按原安装方式移除。
+LQD 支持卸载用户目录内可校验的单文件应用、Kiro、Zed、Zen、`~/.local` 下的 npm 组件，以及由包管理器或 Snap 安装且能识别的应用。卸载保留用户配置、项目文件和共享依赖。LQD 会检查二进制文件的校验和，自更新或替换过的二进制需要按原安装方式移除。
 
 Hermes Agent、Prime Agent、开发环境和基础工具由上游安装器或系统包管理器管理。先前版本安装的 Antigravity 或 Kimi Code 单文件若缺少校验记录，也需按原安装方式移除。
 
@@ -151,6 +152,18 @@ Hermes Agent 安装完成后运行 `hermes setup` 配置模型。Grok 与 Antigr
 |---|---|---|---|
 | `komi-store` | Komi应用商店-Github开源应用推荐 | 浏览和安装精选 GitHub 开源应用 | [komi-store/komi-store](https://github.com/komi-store/komi-store) |
 | `spark-store` | 星火应用商店-常见国内应用推荐 | 查找和安装常见国产及 Linux 应用 | [spark-store-project/spark-store](https://github.com/spark-store-project/spark-store) · [Gitee 发布](https://gitee.com/spark-store-project/spark-store/releases) |
+
+### 🌐 浏览器
+
+| 组件 | 安装方式 | 用途 | 上游项目 |
+|---|---|---|---|
+| `edge` | amd64 官方 deb、rpm | 支持微软账号同步、垂直标签和侧栏 | [Microsoft Edge](https://www.microsoft.com/edge/download) |
+| `chrome` | amd64、arm64 官方 deb、rpm | 支持 Google 账号同步和 Chrome 扩展 | [Google Chrome](https://www.google.com/chrome/) |
+| `chromium` | 发行版仓库，Ubuntu 使用 Snap | 开源 Chromium 浏览器，支持 Chrome 扩展 | [Chromium](https://www.chromium.org/) |
+| `zen` | glibc Linux amd64、arm64，解包后运行 `zen` | 基于 Firefox，提供工作区和分屏浏览 | [Zen Browser](https://zen-browser.app/) |
+| `firefox` | 发行版仓库，Debian 使用 Firefox ESR，Ubuntu 使用 Snap | 开源浏览器，支持扩展和跟踪保护 | [Mozilla Firefox](https://www.mozilla.org/firefox/) |
+
+Chromium 和 Firefox 优先使用当前发行版配置的仓库，Ubuntu 的 Snap 版本需要可用的 `snapd` 和 Snap Store。Zen 优先使用预置包、自建镜像和 GitHub 下载镜像。Edge、Chrome 从官方元数据读取稳定版的版本与 SHA-256，包文件可通过 `LQD_RELEASE_DIR` 或 `LQD_RELEASE_BASE_URL` 加速，目录为 `<edge 或 chrome>/<上游元数据中的版本>/<官方文件名>`。运行时仍需访问官方元数据。
 
 ### 🧰 开发环境与基础工具
 
@@ -248,6 +261,22 @@ npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_N
 
 系统检测也识别其他同家族发行版。系统软件包的可用性由发行版和已配置的软件源决定。
 
+## 系统配置
+
+运行 `lqd` 后按 `9` 或点击「系统配置」。也可通过命令行执行同样的操作。
+
+```bash
+lqd system static-ip enp3s0 192.168.1.20/24 192.168.1.1 223.5.5.5,119.29.29.29
+lqd system repair-dns enp3s0
+lqd system repair-hosts
+```
+
+- **固定 IP** 支持 NetworkManager 管理的活动以太网和 Wi-Fi 连接，以及由 Netplan 和 systemd-networkd 管理的简单 DHCP 以太网。先试用新配置，确认后保存，超时会启动回退。使用 `-` 可省略 IPv4 默认网关。
+- **修复 DNS** 通过 systemd-resolved 或 NetworkManager 临时应用指定 IPv4 DNS 并检查域名解析。省略网卡时选用默认路由接口。省略 DNS 时使用 `223.5.5.5` 和 `119.29.29.29`。
+- **修复 Hosts** 备份 `/etc/hosts` 并修复 IPv4 和 IPv6 的 `localhost` 映射，保留已有的自定义域名。备份位于 `/var/lib/lqd/system-config/`。
+
+三项操作都可加 `--dry-run` 查看计划。固定 IP 需要交互终端确认试用结果，DNS 和 Hosts 可用 `--yes` 进行非交互确认。
+
 ## 功能截图
 
 循环动图根据 Ubuntu 24.04 arm64 实拍截图制作，依次呈现操作和结果。镜像延迟为截图时的实测结果。
@@ -272,7 +301,7 @@ npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_N
 
 ### 终端工作区 · 键盘和鼠标
 
-顶部有安装、卸载、换源、检测、体检、清单、帮助和 LQD 八个页签。安装、卸载和清单按 AI Agent、编程 IDE、办公助手、应用商店、开发环境和基础工具分组。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`8` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空。换源页按 `t` 测所选镜像，回车执行所选操作。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
+顶部有安装、卸载、换源、检测、体检、清单、帮助、LQD 和系统配置九个页签。安装、卸载和清单按 AI Agent、编程 IDE、办公助手、应用商店、浏览器、开发环境和基础工具分组。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`9` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空。换源页按 `t` 测所选镜像，回车执行所选操作。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
 
 ![LQD 早期终端选单中的组件勾选演示](./docs/screenshots/terminal-tui.gif)
 

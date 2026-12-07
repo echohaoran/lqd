@@ -8,7 +8,8 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - [Electron 主进程](../gui/main.js) 通过 JSON 调用 CLI。GUI 将系统软件包的提权安装与当前用户的应用安装分开执行。
 - [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[桌面构建脚本](../scripts/build-desktop.sh) 生成 deb、rpm、AppImage 和各自的 SHA-256 文件。[GitHub Actions](../.github/workflows/build.yml) 分别构建 amd64 和 arm64 产物，`v*` 标签触发 Release。
 - 从终端管道执行安装器时，通过控制终端打开刚安装的 TUI。无终端环境只执行安装，可用于 CI。
-- 终端工作区的页签包括安装、卸载、换源、检测、体检、清单、帮助和 LQD。LQD 页签调用 `lqd install-lqd` 的安装逻辑，根据包管理器选择 deb、rpm 或 AppImage。键盘和 xterm SGR 鼠标事件使用同一套列表，操作日志显示在终端滚动缓冲区，执行完可以返回工作区。
+- 终端工作区的页签包括安装、卸载、换源、检测、体检、清单、帮助、LQD 和系统配置。LQD 页签调用 `lqd install-lqd` 的安装逻辑，根据包管理器选择 deb、rpm 或 AppImage。键盘和 xterm SGR 鼠标事件使用同一套列表，操作日志显示在终端滚动缓冲区，执行完可以返回工作区。
+- [`lib/system-config.sh`](../lib/system-config.sh) 为 TUI 系统配置页和 `lqd system` 提供固定 IPv4、临时 DNS 修复和 `/etc/hosts` 本地回环修复。固定 IP 使用 NetworkManager 检查点或 Netplan 试用回退，Hosts 备份写入 `/var/lib/lqd/system-config`。
 - 安装、卸载和清单按组件类型分组。Muse CLI 指 Meta Muse Code，使用固定版本的官方 Linux 二进制。WorkBuddy 桌面版使用腾讯官方 deb 或 rpm，并按系统包状态提供卸载。
 - [`lib/uninstall.sh`](../lib/uninstall.sh) 为 CLI、TUI 和桌面界面提供卸载。用户目录中的二进制文件通过安装时记录的哈希或已知发布哈希校验。Kiro、Zed 使用 LQD 的应用目录，npm 包使用原用户前缀，Qoder CN 和星火通过 `dpkg --remove` 移除。支持范围及旧版本兼容见 [README](../README.md#卸载组件)。
 - [静态首页](../site/index.html)由 [`scripts/build-pages.sh`](../scripts/build-pages.sh)打包到 `dist/pages`。[Pages 部署工作流](../.github/workflows/pages.yml)注入站点地址和最新正式版产物链接，首页同时提供同站构建的 CLI 和校验文件。
@@ -20,9 +21,12 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - Prime Agent 用镜像下载的上游归档和内置安装器，uv 与 Python 运行时走 GitHub 下载镜像，Python 包走阿里云 PyPI。Qwen Code、CodeBuddy Code 和 GitHub Copilot CLI 用 npmmirror。Kimi Code 在 glibc Linux 用国内官方归档，在 Alpine 用 npmmirror。
 - 编程 IDE 包含 Kiro、Qoder CN IDE 和 Zed。Kiro 与 Zed 解包到用户目录，Qoder CN IDE 用国内 OSS 固定版本的 deb 包并通过 APT 安装。预置路径见 [README](../README.md#下载来源)。
 - 应用商店包含 Komi 的 amd64 AppImage 和星火的 amd64、arm64 `.deb`。Komi 安装到用户目录，星火通过 APT 安装并通过 `dpkg-query` 检测状态。两者复用预置文件、自建镜像和 SHA-256 校验。
+- 浏览器包含 Microsoft Edge、Google Chrome、Chromium、Zen Browser 和 Firefox。Edge 使用官方 amd64 软件包，Chrome 同时支持 arm64，均从官方元数据发现并校验。Zen 使用可校验的上游归档，Chromium 和 Firefox 使用发行版软件仓库或 Ubuntu Snap。
 
 ## 验证与适配范围
 
+- 系统配置已在 Ubuntu 24.04 容器的隔离网卡上验证 NetworkManager 回退、持久化固定 IP 和临时 DNS。Netplan 已验证配置生成。Hosts 冒烟测试覆盖演练、备份、保留自定义别名和重复执行。
+- Chrome 和 Zen 已在 Ubuntu 24.04 arm64 容器完成安装，Edge 的 deb 和 rpm 来源已核对官方版本元数据与 SHA-256。
 - LQD 桌面版的 deb 和 rpm 分别在 Ubuntu 24.04 arm64、Fedora 43 arm64 安装验证。在 Ubuntu 24.04 arm64 上，通过 Xvfb 验证 deb 和 AppImage 均能打开桌面窗口。AppImage 也验证了用户目录安装、应用菜单启动器和内置 CLI 提取。构建时会修正旧版 arm64 AppImage 运行时的 zlib 依赖名称。
 - [`tests/smoke.sh`](../tests/smoke.sh) 覆盖镜像延迟排序、失败端点、APT deb822 改写、回滚和产物 SHA-256 校验。在 Ubuntu 22.04、24.04 和 Debian 12 容器中已验证构建、CLI 换源演练和安装器。Ubuntu 24.04 arm64 还实测了阿里云测速、换源及索引刷新。
 - 卸载冒烟测试覆盖演练、拒绝删除被替换的二进制、用户 npm 前缀、deb 包和桌面应用目录。Ubuntu 24.04 的伪终端测试验证管道安装后直接打开 TUI、切换卸载、取消和确认。无终端环境验证只执行安装。

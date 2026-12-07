@@ -29,6 +29,7 @@ cp "$fixture" "$tmp/original"
 
 . ./lib/core.sh
 . ./lib/mirror.sh
+. ./lib/system-config.sh
 . ./lib/install.sh
 . ./lib/uninstall.sh
 LQD_OS_ID=ubuntu
@@ -355,6 +356,47 @@ test "$(comp_field workbuddy 3)" = office
   if _install_komi_store > "$tmp/komi-unsupported"; then exit 1; fi
   LQD_PM=dnf
   if _install_spark_store > "$tmp/spark-unsupported"; then exit 1; fi
+)
+(
+  ip() { test "$*" = 'link show dev eth0'; }
+  LQD_DRY_RUN=1 system_config static-ip eth0 192.0.2.5/24 192.0.2.1 |
+    grep -q '192.0.2.5/24'
+  if LQD_DRY_RUN=1 system_config static-ip eth0 192.0.2.256/24 - >/dev/null; then exit 1; fi
+  if LQD_DRY_RUN=1 system_config repair-dns eth0 '223.5.5.5,' >/dev/null; then exit 1; fi
+
+  priv() { "$@"; }
+  hosts="$tmp/hosts"
+  backups="$tmp/hosts-backups"
+  printf '# keep\n192.0.2.7 localhost app.local # custom\n192.0.2.9 other.local\n' > "$hosts"
+  cp "$hosts" "$tmp/original-hosts"
+  LQD_DRY_RUN=1 _config_repair_hosts "$hosts" "$backups" >/dev/null
+  test ! -e "$backups"
+  LQD_YES=1 _config_repair_hosts "$hosts" "$backups"
+  cmp "$tmp/original-hosts" "$backups"/hosts.*/hosts
+  printf '# keep\n192.0.2.7\tapp.local\t# custom\n192.0.2.9 other.local\n127.0.0.1\tlocalhost\n::1\tlocalhost\n' > "$tmp/expected-hosts"
+  cmp "$tmp/expected-hosts" "$hosts"
+  LQD_YES=1 _config_repair_hosts "$hosts" "$backups"
+  cmp "$tmp/expected-hosts" "$hosts"
+  test "$(find "$backups" -name hosts -type f | wc -l)" -eq 1
+)
+(
+  for key in edge chrome chromium zen firefox; do
+    test "$(comp_field "$key" 3)" = browser
+  done
+  pm_install() { test "$*" = firefox-esr; }
+  LQD_PM=apt LQD_OS_ID=debian _install_browser firefox
+  snap() { :; }
+  priv() { test "$*" = 'snap install chromium'; }
+  LQD_PM=apt LQD_OS_ID=ubuntu _install_browser chromium
+  _edge_package() {
+    test "$1" = rpm || return 1
+    printf '%s %064X %s\n' 1.2 255 https://example.test/microsoft-edge-stable-1.2.x86_64.rpm
+  }
+  _install_package_file() {
+    test "$1:$2:$3" = edge:1.2:microsoft-edge-stable-1.2.x86_64.rpm &&
+      test "$4" = "$(printf '%064x' 255)"
+  }
+  LQD_PM=dnf LQD_ARCH=amd64 _install_browser edge
 )
 printf 'damaged\n' > "$tmp/bad"
 printf 'verified\n' > "$tmp/good"

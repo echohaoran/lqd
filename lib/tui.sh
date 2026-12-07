@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 单窗口终端工作区，使用备用屏幕和 xterm SGR 鼠标事件。
 
-TUI_TABS=(安装 卸载 换源 检测 体检 清单 帮助 LQD)
-TUI_MODES=(install uninstall mirror detect doctor list help desktop)
+TUI_TABS=(安装 卸载 换源 检测 体检 清单 帮助 LQD 系统配置)
+TUI_MODES=(install uninstall mirror detect doctor list help desktop system)
 TUI_TAB=0
 TUI_CURSOR=0
 TUI_FIRST=0
@@ -114,6 +114,13 @@ _tui_load() {
     detect) TUI_ROWS=('detect|检测系统|系统|查看发行版、架构、libc 和包管理器。') ;;
     doctor) TUI_ROWS=('doctor|运行环境体检|系统|查看组件安装状态、版本和环境建议。') ;;
     desktop) TUI_ROWS=('install-lqd|安装 LQD 桌面版|安装|按系统自动选择 deb、rpm 或 AppImage。') ;;
+    system)
+      TUI_ROWS=(
+        'static-ip|配置固定 IP|网络|设置 IPv4 地址、网关和 DNS，确认后保存。'
+        'repair-dns|修复 DNS|解析|为所选网卡临时设置 DNS 并检查域名解析。'
+        'repair-hosts|修复 Hosts|解析|备份并修复 localhost 映射，保留自定义条目。'
+      )
+      ;;
     help)
       TUI_ROWS=(
         'help|命令行帮助|帮助|查看所有命令和参数。'
@@ -141,7 +148,7 @@ _tui_toggle() {
 }
 
 _tui_draw() {
-  local row='' col='' i key name kind desc status marker y label title line
+  local row='' col='' tab_end=0 i key name kind desc status marker y label title line
   local border shortcuts mode=${TUI_MODES[TUI_TAB]} count=${#TUI_ROWS[@]}
   local cursor_line=${TUI_ITEM_LINES[TUI_CURSOR]:-$TUI_CURSOR} lines=$count
   if [ "$count" -gt 0 ]; then lines=$((${TUI_ITEM_LINES[count-1]:-$((count - 1))} + 1)); fi
@@ -170,12 +177,13 @@ _tui_draw() {
   printf '%s\n' "$C_DIM$border$C_RESET"
   TUI_TAB_ENDS=()
   for i in "${!TUI_TABS[@]}"; do
-    # 标签的中文版宽度固定，每个中文字符占两列。
     label=" $((i + 1)) ${TUI_TABS[i]} "
-    if [ "${TUI_MODES[i]}" = desktop ]; then label+=" "; fi
-    if [ "$TUI_WIDTH" -lt 64 ]; then label=" $((i + 1)) "; col=3; else col=8; fi
+    col=8
+    case "${TUI_MODES[i]}" in desktop) label+=" " ;; system) col=12 ;; esac
+    if [ "$TUI_WIDTH" -lt 76 ]; then label=" $((i + 1)) "; col=3; fi
     if [ "$i" -eq "$TUI_TAB" ]; then printf '%s%s%s' "$reverse" "$label" "$normal"; else printf '%s' "$label"; fi
-    TUI_TAB_ENDS+=($(((i + 1) * col)))
+    tab_end=$((tab_end + col))
+    TUI_TAB_ENDS+=("$tab_end")
   done
   if [ "$TUI_FIRST" -gt 0 ] && [ -n "${TUI_LINE_ITEMS[TUI_FIRST]:-}" ]; then
     i=${TUI_LINE_ITEMS[TUI_FIRST]}
@@ -275,6 +283,28 @@ _tui_mirror_action() {
   mirror_apply "$key"
 }
 
+_tui_system_action() {
+  local action=$1 iface default_iface address gateway dns
+  if [ "$action" = repair-hosts ]; then system_config "$action"; return; fi
+  default_iface=$(_config_default_iface)
+  printf '  网卡名称%s：' "${default_iface:+ [$default_iface]}"
+  read -r iface || return 1
+  iface=${iface:-$default_iface}
+  if [ "$action" = static-ip ]; then
+    printf '  固定 IPv4/CIDR（例如 192.168.1.20/24）：'
+    read -r address || return 1
+    printf '  IPv4 网关（留空表示无默认网关）：'
+    read -r gateway || return 1
+  fi
+  printf '  DNS 地址，多个用逗号分隔 [%s]：' "$LQD_DNS_DEFAULT"
+  read -r dns || return 1
+  if [ "$action" = static-ip ]; then
+    system_config "$action" "$iface" "$address" "${gateway:--}" "$dns"
+  else
+    system_config "$action" "$iface" "$dns"
+  fi
+}
+
 _tui_execute() {
   local action=${1:-} mode=${TUI_MODES[TUI_TAB]} key='' item rc=0
   local -a keys=()
@@ -306,6 +336,7 @@ _tui_execute() {
       ;;
     detect) cmd_detect || rc=$? ;;
     doctor) cmd_doctor || rc=$? ;;
+    system) _tui_system_action "$key" || rc=$? ;;
     desktop)
       if [ "${LQD_DRY_RUN:-0}" = 1 ] || [ "${LQD_YES:-0}" = 1 ]; then
         install_lqd || rc=$?
@@ -346,7 +377,7 @@ tui_run() {
       q|esc) break ;;
       tab|right) _tui_switch "$(((TUI_TAB + 1) % ${#TUI_TABS[@]}))" ;;
       backtab|left) _tui_switch "$(((TUI_TAB + ${#TUI_TABS[@]} - 1) % ${#TUI_TABS[@]}))" ;;
-      [1-8]) _tui_switch "$((TUI_EVENT - 1))" ;;
+      [1-9]) _tui_switch "$((TUI_EVENT - 1))" ;;
       u) if [ "$TUI_TAB" = 1 ]; then _tui_switch 0; else _tui_switch 1; fi ;;
       m) _tui_switch 2 ;;
       up|k) TUI_CURSOR=$((TUI_CURSOR - 1)) ;;

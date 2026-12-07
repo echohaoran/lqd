@@ -20,12 +20,25 @@ uninstall_target() {
       esac
       return
       ;;
-    kiro|zed)
+    edge|chrome|chromium|firefox)
+      _browser_installed "$key" >/dev/null || return 1
+      pkg=$(_browser_package "$key")
+      if [ "$pkg" = snap ]; then printf 'snap|%s\n' "$key"; return; fi
+      case "$LQD_PM" in
+        apt) printf 'deb|%s\n' "$pkg" ;;
+        dnf|yum|zypper) printf 'rpm|%s\n' "$pkg" ;;
+        pacman|apk) printf '%s|%s\n' "$LQD_PM" "$pkg" ;;
+        *) return 1 ;;
+      esac
+      return
+      ;;
+    kiro|zed|zen)
       target=$(readlink "$prefix/bin/$key") || return 1
       version=${target#"../share/lqd/apps/$key-"}
-      version=${version%"/bin/$key"}
+      if [ "$key" = zen ]; then bin=zen; else bin="bin/$key"; fi
+      version=${version%"/$bin"}
       [[ "$version" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] &&
-        [ "$target" = "../share/lqd/apps/$key-$version/bin/$key" ] || return 1
+        [ "$target" = "../share/lqd/apps/$key-$version/$bin" ] || return 1
       printf 'tree|%s\n' "$key-$version"
       return 0
       ;;
@@ -104,6 +117,9 @@ uninstall_one() {
     rpm)
       priv rpm -e "$value" >&2 || rc=$?
       ;;
+    pacman) priv pacman -R --noconfirm "$value" >&2 || rc=$? ;;
+    apk) priv apk del "$value" >&2 || rc=$? ;;
+    snap) priv snap remove "$value" >&2 || rc=$? ;;
   esac
   if [ "$rc" -ne 0 ]; then
     err "$name 卸载失败"

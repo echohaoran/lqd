@@ -30,6 +30,11 @@ zed|Zed|ide|开源代码编辑器，支持 AI 辅助和多人协作||zed|0|下�
 workbuddy|WorkBuddy|office|腾讯桌面助手，可整理文件和执行办公任务||workbuddy|0|下载腾讯官方 WorkBuddy Linux 软件包
 komi-store|Komi应用商店-Github开源应用推荐|store|浏览和安装精选 GitHub 开源应用||komi-store|0|下载 Komi Store Linux AppImage
 spark-store|星火应用商店-常见国内应用推荐|store|查找和安装常见国产及 Linux 应用||spark-store|0|从 Gitee 下载星火商店并用 APT 安装
+edge|Microsoft Edge|browser|支持微软账号同步、垂直标签和侧栏||microsoft-edge-stable|0|参阅 Microsoft Edge 官方下载页
+chrome|Google Chrome|browser|支持 Google 账号同步和 Chrome 扩展||google-chrome-stable|0|参阅 Google Chrome 官方下载页
+chromium|Chromium|browser|开源 Chromium 浏览器，支持 Chrome 扩展||chromium|0|使用发行版软件仓库
+zen|Zen Browser|browser|基于 Firefox，提供工作区和分屏浏览||zen|0|参阅 Zen Browser 官方下载页
+firefox|Mozilla Firefox|browser|开源浏览器，支持扩展和跟踪保护||firefox|0|使用发行版软件仓库
 node|Node.js LTS|dev|运行 JavaScript 和 npm 命令行工具||node|0|通过 Node.js 镜像或发行版包管理器安装
 python|Python 3|dev|运行 Python 脚本，支持 pip 和虚拟环境||python3|0|apt install python3 python3-pip python3-venv
 rust|Rust|dev|用 rustup 管理工具链，用 Cargo 构建||cargo|0|curl https://sh.rustup.rs -sSf | sh -s -- -y
@@ -55,6 +60,7 @@ comp_kind_label() {
     ide)    printf '编程 IDE' ;;
     office) printf '办公助手' ;;
     store)  printf '应用商店' ;;
+    browser) printf '浏览器' ;;
     dev)    printf '开发环境' ;;
     tool)   printf '基础工具' ;;
     *)      printf '%s' "$1" ;;
@@ -84,7 +90,11 @@ comp_version() {
       esac
       return
       ;;
-    orca-ide|komi-store|zcode|kiro|zed) return 0 ;; # 版本探测不启动桌面应用。
+    microsoft-edge-stable|google-chrome-stable|chromium|firefox)
+      _browser_installed "$bin"
+      return
+      ;;
+    orca-ide|komi-store|zcode|kiro|zed|zen) return 0 ;; # 版本探测不启动桌面应用。
   esac
   has "$bin" || return 1
   case "$bin" in
@@ -102,6 +112,14 @@ comp_installed() {
     spark-store) _deb_version spark-store >/dev/null; return ;;
     qoder-cn) _deb_version qoder-cn-ide >/dev/null; return ;;
     workbuddy) comp_version workbuddy >/dev/null; return ;;
+    edge|chrome|chromium|firefox)
+      _browser_installed "$1" >/dev/null && return 0
+      case "$1" in
+        chromium) [ "$(_browser_package chromium)" != snap ] && has chromium-browser && return 0 ;;
+        firefox) has firefox-esr && return 0 ;;
+      esac
+      [ "$(_browser_package "$1")" != snap ] || return 1
+      ;;
   esac
   bin=$(comp_field "$1" 6)
   [ -n "$bin" ] && { has "$bin" || [ -x "$HOME/.local/bin/$bin" ]; }
@@ -335,7 +353,7 @@ _install_app_tree() (
   tmp=$(mktemp -d "$apps/.$key.XXXXXXXX") || return 1
   trap 'rm -rf "$tmp"' EXIT
   _get_release "$tmp/$asset" "$key" "$version" "$sha" "$@" &&
-    tar -xzf "$tmp/$asset" -C "$tmp" &&
+    tar -xf "$tmp/$asset" -C "$tmp" &&
     [ -x "$tmp/$root/$launcher" ] &&
     [ -x "$tmp/$root/$executable" ] || return 1
 
@@ -411,6 +429,135 @@ _install_package_file() (
     chmod 644 "$tmp/$asset" &&
     pm_install "$tmp/$asset"
 )
+
+_browser_package() {
+  case "$1:$LQD_PM:$LQD_OS_ID" in
+    edge:*) printf microsoft-edge-stable ;;
+    chrome:*) printf google-chrome-stable ;;
+    chromium:apt:ubuntu|firefox:apt:ubuntu) printf snap ;;
+    firefox:apt:debian|firefox:apt:kali|firefox:apt:raspbian) printf firefox-esr ;;
+    firefox:zypper:*) printf MozillaFirefox ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+_browser_installed() {
+  local pkg
+  pkg=$(_browser_package "$1")
+  if [ "$pkg" = snap ]; then
+    has snap && snap list "$1" 2>/dev/null | awk 'NR == 2 {print $2; found=1} END {exit !found}'
+    return
+  fi
+  case "$LQD_PM" in
+    apt) _deb_version "$pkg" ;;
+    dnf|yum|zypper) _rpm_version "$pkg" ;;
+    pacman) pacman -Q "$pkg" 2>/dev/null | awk 'NF == 2 {print $2; found=1} END {exit !found}' ;;
+    apk) apk info -e "$pkg" >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
+}
+
+_chrome_package() (
+  local format=$1 tmp base rpm_arch=x86_64
+  tmp=$(mktemp -d) || return 1
+  trap 'rm -rf "$tmp"' EXIT
+  if [ "$format" = deb ]; then
+    base=https://dl.google.com/linux/chrome/deb
+    _download -o "$tmp/index.gz" "$base/dists/stable/main/binary-$LQD_ARCH/Packages.gz" || return 1
+    gzip -dc "$tmp/index.gz" | awk -v RS='' -v FS='\n' -v base="$base" '
+      /^Package: google-chrome-stable\n/ {
+        for (i=2; i<=NF; i++) {
+          if ($i ~ /^Version: /) version=substr($i, 10)
+          if ($i ~ /^Filename: /) path=substr($i, 11)
+          if ($i ~ /^SHA256: /) sha=substr($i, 9)
+        }
+        print version, sha, base "/" path
+        exit
+      }'
+  else
+    [ "$LQD_ARCH" != arm64 ] || rpm_arch=aarch64
+    base="https://dl.google.com/linux/chrome/rpm/stable/$rpm_arch"
+    _download -o "$tmp/index.gz" "$base/repodata/primary.xml.gz" || return 1
+    gzip -dc "$tmp/index.gz" | awk -v RS='</package>' -v base="$base" -v arch="$rpm_arch" '
+      /<name>google-chrome-stable<\/name>/ {
+        if (!match($0, /<checksum type="sha256"[^>]*>[a-f0-9]+</)) exit 1
+        sha=substr($0,RSTART,RLENGTH); sub(/^[^>]*>/,"",sha); sub(/<$/,"",sha)
+        if (!match($0, /<location href="google-chrome-stable-[^"]+\.rpm"/)) exit 1
+        path=substr($0,RSTART+16,RLENGTH-17)
+        version=path; sub(/^google-chrome-stable-/,"",version); sub("\\." arch "\\.rpm$","",version)
+        print version, sha, base "/" path
+        exit
+      }'
+  fi
+)
+
+_edge_package() {
+  local format=$1
+  has jq || pm_install jq || return 1
+  _download 'https://edgeupdates.microsoft.com/api/products?view=enterprise' |
+    jq -er --arg format "$format" '
+      first(.[] | select(.Product == "Stable") | .Releases
+        | map(select(.Platform == "Linux" and .Architecture == "x64"))
+        | sort_by(.PublishedTime) | reverse | .[]
+        | .ProductVersion as $version
+        | .Artifacts[] | select(.ArtifactName == $format and .HashAlgorithm == "SHA256")
+        | [$version, .Hash, .Location] | join(" "))'
+}
+
+_install_browser() {
+  local key=$1 pkg format metadata version sha url asset arch
+  case "$key" in
+    chromium|firefox)
+      pkg=$(_browser_package "$key")
+      if [ "$pkg" = snap ]; then
+        has snap || pm_install snapd || return 1
+        priv snap install "$key"
+      else
+        pm_install "$pkg"
+      fi
+      ;;
+    chrome|edge)
+      case "$key:$LQD_ARCH" in
+        chrome:amd64|chrome:arm64|edge:amd64) ;;
+        *) err "当前官方 Linux 软件包不支持 $LQD_ARCH"; return 1 ;;
+      esac
+      case "$LQD_PM" in
+        apt) format=deb ;;
+        dnf|yum|zypper) format=rpm ;;
+        *) err "安装此浏览器需使用支持 deb 或 rpm 的发行版"; return 1 ;;
+      esac
+      if [ "$key" = chrome ]; then metadata=$(_chrome_package "$format") || return 1
+      else metadata=$(_edge_package "$format") || return 1; fi
+      read -r version sha url <<< "$metadata"
+      asset=${url##*/}
+      if ! [[ "$version" =~ ^[0-9][0-9.-]*$ && "$sha" =~ ^[a-fA-F0-9]{64}$ &&
+        "$url" = https://* && "$asset" =~ ^[a-zA-Z0-9._-]+\.$format$ ]]; then
+        err "官方浏览器软件包的版本或校验信息无效"
+        return 1
+      fi
+      _install_package_file "$key" "$version" "$asset" "${sha,,}" "$url"
+      ;;
+    zen)
+      local mirror="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"
+      [ "$LQD_LIBC" != musl ] || { err "Zen Browser 的 Linux 发布包需要 glibc"; return 1; }
+      case "$LQD_ARCH" in
+        amd64) arch=x86_64; sha=366cc544f6b4b041815e7f4752edc2b491e6a8b0a943d2bcb04fe7cd945aff29 ;;
+        arm64) arch=aarch64; sha=d2b81cc229a29a61d7873d9ac36b3279a5440a9a81cfcc475356b23d0e3d6c0b ;;
+        *) err "Zen Browser 暂无适用于 $LQD_ARCH 的 Linux 发布包"; return 1 ;;
+      esac
+      if ! has xz; then
+        pkg=xz
+        [ "$LQD_PM" != apt ] || pkg=xz-utils
+        pm_install "$pkg" || return 1
+      fi
+      version=1.25.1b
+      asset="zen.linux-$arch.tar.xz"
+      url="https://github.com/zen-browser/desktop/releases/download/$version/$asset"
+      _install_app_tree zen "$version" "$asset" "$sha" zen zen zen-bin \
+        "${mirror:+${mirror%/}/$url}" "$url"
+      ;;
+  esac
+}
 
 _install_lqd_appimage() (
   local image=$1 bin="$HOME/.local/bin" tmp
@@ -776,6 +923,7 @@ install_one() {
     workbuddy) _install_workbuddy; rc=$? ;;
     komi-store) _install_komi_store; rc=$? ;;
     spark-store) _install_spark_store; rc=$? ;;
+    edge|chrome|chromium|zen|firefox) _install_browser "$key"; rc=$? ;;
     git|build-essential) _install_system_pkg "$key"; rc=$? ;;
     *)
       if [ "$needs_node" = "1" ]; then

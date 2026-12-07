@@ -30,6 +30,8 @@ if [ -n "$LQD_ROOT" ]; then
   . "$LQD_ROOT/lib/core.sh"
   # shellcheck source=lib/mirror.sh
   . "$LQD_ROOT/lib/mirror.sh"
+  # shellcheck source=lib/system-config.sh
+  . "$LQD_ROOT/lib/system-config.sh"
   # shellcheck source=lib/install.sh
   . "$LQD_ROOT/lib/install.sh"
   # shellcheck source=lib/uninstall.sh
@@ -58,6 +60,9 @@ usage() {
   lqd mirror --test [源]           测仓库延迟，可只测指定源
   lqd mirror --restore             恢复默认源
   lqd list                         列出组件
+  lqd system static-ip <网卡> <IPv4/CIDR> <网关或 -> [DNS,DNS]
+  lqd system repair-dns [网卡] [DNS,DNS]
+  lqd system repair-hosts
   lqd version                      显示版本
 
 组件：
@@ -67,6 +72,7 @@ usage() {
   编程 IDE：zcode  kiro  qoder-cn  zed
   办公助手：workbuddy
   应用商店：komi-store  spark-store
+  浏览器：edge  chrome  chromium  zen  firefox
   开发：node  python  rust  go  git  docker
   工具：build-essential
 
@@ -176,7 +182,7 @@ cmd_doctor() {
       fi
       if target=$(uninstall_target "$key"); then
         removal=user
-        case "$target" in deb\|*|rpm\|*) removal=system ;; esac
+        case "$target" in deb\|*|rpm\|*|pacman\|*|apk\|*|snap\|*) removal=system ;; esac
       fi
       [ $first -eq 1 ] || json_parts+=","
       first=0
@@ -346,6 +352,7 @@ main() {
       cmd_install
       ;;
     install-lqd) detect_system; install_lqd ;;
+    system) detect_system; system_config "${LQD_ARGS[@]:1}" ;;
     uninstall)
       detect_system
       cmd_uninstall "${LQD_ARGS[@]:1}"
