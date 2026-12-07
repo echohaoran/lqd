@@ -10,6 +10,7 @@ function showLink(id, url) {
   const link = document.getElementById(id);
   link.href = url;
   link.hidden = false;
+  return link;
 }
 
 if (config?.pagesUrl) {
@@ -53,13 +54,14 @@ if (config?.release?.tag) {
   } else if (config.release.cli) {
     document.querySelector('#download-sha').hidden = true;
   }
-  if (config.release.appImage) {
-    showLink('download-gui', config.release.appImage);
-    document.querySelector('#gui-status').hidden = true;
-  } else {
-    document.querySelector('#gui-status').textContent = '此 Release 暂无 AppImage 文件。';
+  const guiStatus = document.querySelector('#gui-status');
+  guiStatus.textContent = '此 Release 暂无桌面安装包。';
+  for (const [id, url] of Object.entries(config.release.desktop ?? {})) {
+    const link = showLink(id, url);
+    if (!link) continue;
+    link.closest('.desktop-package').hidden = false;
+    guiStatus.hidden = true;
   }
 } else if (config?.repository) {
   document.querySelector('#release-status').textContent = '当前 Pages 构建可下载，GitHub 尚无正式 Release。';
-  document.querySelector('#gui-status').textContent = '首个正式 Release 发布后提供 AppImage 下载。';
 }

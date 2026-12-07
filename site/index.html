@@ -76,9 +76,29 @@
           <div class="download-label">图形界面 · amd64 / arm64</div>
           <h3>LQD 桌面版</h3>
           <p>在终端的 LQD 页签安装桌面版，也可运行 <code>lqd install-lqd</code> 自动选择 deb、rpm 或 AppImage。</p>
-          <div class="download-actions">
-            <a class="button button-outline" id="download-gui" hidden>下载 amd64 AppImage</a>
-            <span class="unavailable" id="gui-status">请查看 GitHub Releases 获取桌面安装包。</span>
+          <div class="desktop-downloads">
+            <div class="desktop-package" hidden>
+              <h4>Debian / Ubuntu <code>.deb</code></h4>
+              <div class="download-actions">
+                <a class="button button-outline" id="deb-amd64" aria-label="下载 .deb（x86-64）" hidden>x86-64</a>
+                <a class="button button-outline" id="deb-arm64" aria-label="下载 .deb（ARM64）" hidden>ARM64</a>
+              </div>
+            </div>
+            <div class="desktop-package" hidden>
+              <h4>Fedora <code>.rpm</code></h4>
+              <div class="download-actions">
+                <a class="button button-outline" id="rpm-amd64" aria-label="下载 .rpm（x86-64）" hidden>x86-64</a>
+                <a class="button button-outline" id="rpm-arm64" aria-label="下载 .rpm（ARM64）" hidden>ARM64</a>
+              </div>
+            </div>
+            <div class="desktop-package" hidden>
+              <h4>AppImage</h4>
+              <div class="download-actions">
+                <a class="button button-outline" id="appimage-amd64" aria-label="下载 AppImage（x86-64）" hidden>x86-64</a>
+                <a class="button button-outline" id="appimage-arm64" aria-label="下载 AppImage（ARM64）" hidden>ARM64</a>
+              </div>
+            </div>
+            <span class="unavailable" id="gui-status">首个正式 Release 发布后提供桌面安装包下载。</span>
           </div>
         </article>
       </div>

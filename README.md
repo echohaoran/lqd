@@ -366,7 +366,7 @@ lqd system repair-hosts
 
 [静态首页源码](./site/index.html)提供 Release 下载和可复制的终端安装命令。GitHub 仓库的 **Settings → Pages → Source** 选择 **GitHub Actions** 后，[部署工作流](./.github/workflows/pages.yml)会在更新 `main` 或发布 Release 后更新首页。
 
-站点同时发布校验后的 CLI 单文件，首个 Release 发布前也可下载安装。正式 Release 有 AppImage 时，首页提供对应文件的直接下载链接。
+站点同时发布校验后的 CLI 单文件，首个 Release 发布前也可下载安装。首页的桌面版卡片提供最新正式 Release 中 `.deb`、`.rpm` 和 `.AppImage` 的 x86-64、ARM64 直链。
 
 ```bash
 LQD_PAGES_URL=https://example.github.io/lqd bash ./scripts/build-pages.sh

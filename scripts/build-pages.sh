@@ -39,11 +39,21 @@ fi
 config=$(jq -ce --arg pages "$PAGES_URL" --arg repository "$REPO_URL" '
   def asset($pattern):
     first(.assets[]? | select(.state == "uploaded" and (.name | test($pattern))) | .url | select(startswith("https://"))) // null;
+  def desktop($arch; $format):
+    asset("^LQD_\\d+\\.\\d+\\.\\d+_" + $arch + "\\." + $format + "$")
+    // asset("^LQD-linux-" + $arch + "\\." + $format + "$");
   {pagesUrl: $pages, repository: $repository, release:
     (if .tagName then {
       tag: .tagName, url: .url, cli: asset("^lqd\\.sh$"),
       checksum: asset("^lqd\\.sh\\.sha256$"),
-      appImage: asset("[-_](x86_64|x64|amd64)\\.AppImage$")
+      desktop: {
+        "deb-amd64": desktop("amd64"; "deb"),
+        "deb-arm64": desktop("arm64"; "deb"),
+        "rpm-amd64": desktop("x86_64"; "rpm"),
+        "rpm-arm64": desktop("aarch64"; "rpm"),
+        "appimage-amd64": desktop("(x86_64|x64|amd64)"; "AppImage"),
+        "appimage-arm64": desktop("(arm64|aarch64)"; "AppImage")
+      }
     } else null end)}
 ' <<< "$release")
 printf 'window.LQD_SITE = %s;\n' "$config" > "$OUT/site-config.js"
