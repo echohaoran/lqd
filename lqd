@@ -55,6 +55,7 @@ usage() {
   lqd mirror <源>                  切换镜像源
   lqd mirror --auto                自动测速换源
   lqd mirror --test [源]           测仓库延迟，可只测指定源
+  lqd mirror --restore             恢复默认源
   lqd list                         列出组件
   lqd version                      显示版本
 
@@ -78,6 +79,7 @@ usage() {
   lqd install magpie
   lqd uninstall orca --dry-run
   lqd mirror --auto
+  lqd mirror --restore --dry-run
   lqd mirror aliyun --dry-run
 
 EOF
@@ -299,6 +301,10 @@ cmd_mirror() {
   local key="${LQD_ARGS[0]:-aliyun}"
   LQD_MIRROR_BEST=''
 
+  if [ "$key" = --restore ]; then
+    mirror_apply official
+    return $?
+  fi
   if [ "${LQD_MIRROR_TEST:-0}" = "1" ]; then
     mirror_probe "${LQD_ARGS[0]:-}"
     return $?

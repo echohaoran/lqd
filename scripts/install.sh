@@ -99,4 +99,5 @@ say "  lqd install komi-store               Komi应用商店-Github开源应用�
 say "  lqd install spark-store              星火应用商店-常见国内应用推荐"
 say "  lqd mirror --test                     测试镜像延迟"
 say "  lqd mirror --auto                     自动换源"
+say "  lqd mirror --restore                  恢复默认源"
 printf '\n'

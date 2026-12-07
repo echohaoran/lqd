@@ -63,27 +63,93 @@ printf '%s\n' "${mirror_contents[0]}" | grep -q 'Signed-By: /usr/share/keyrings/
 
 # 模拟权限和刷新失败，所有写入限定在临时目录。
 priv() { "$@"; }
-pm_update() { return 1; }
+pm_update() { printf '%s\n' refresh >> "$tmp/pm-actions"; return 1; }
+pm_upgrade() { printf '%s\n' upgrade >> "$tmp/pm-actions"; }
 if mirror_apply aliyun > "$tmp/rollback"; then exit 1; fi
 grep -q '已回滚源配置' "$tmp/rollback"
 cmp "$fixture" "$tmp/original"
+test "$(cat "$tmp/pm-actions")" = $'refresh\nrefresh'
 test ! -e "$LQD_MIRROR_LOCK"
 
 (
   mirror_plan() {
     mirror_targets=("$tmp/new.repo")
     mirror_contents=('[lqd-mirror]')
+    mirror_sources=()
   }
   if mirror_apply aliyun > "$tmp/rollback-new"; then exit 1; fi
   test ! -e "$tmp/new.repo"
 )
 
-pm_update() { return 0; }
+pm_update() { printf '%s\n' refresh >> "$tmp/pm-actions"; }
+: > "$tmp/pm-actions"
 mirror_apply aliyun > "$tmp/change"
+test "$(cat "$tmp/pm-actions")" = $'refresh\nupgrade'
 grep -q 'URIs: https://mirrors.aliyun.com/ubuntu/' "$fixture"
 grep -q 'URIs: https://example.com/packages' "$fixture"
 mirror_plan official
 printf '%s\n' "${mirror_contents[0]}" | grep -q 'URIs: https://security.ubuntu.com/ubuntu/'
+
+(
+  pm_upgrade() { return 1; }
+  if mirror_apply tuna > "$tmp/upgrade-failed"; then exit 1; fi
+  grep -q '已保留通过索引验证的源配置' "$tmp/upgrade-failed"
+  grep -q 'mirrors.tuna.tsinghua.edu.cn' "$fixture"
+)
+: > "$tmp/pm-actions"
+LQD_DRY_RUN=1 mirror_apply official > "$tmp/restore-plan"
+grep -q '将通过 apt 升级' "$tmp/restore-plan"
+test ! -s "$tmp/pm-actions"
+grep -q 'mirrors.tuna.tsinghua.edu.cn' "$fixture"
+(
+  pm_update() { grep -q 'mirrors.tuna.tsinghua.edu.cn' "$fixture"; }
+  if mirror_apply official > "$tmp/restore-failed"; then exit 1; fi
+  grep -q '已回滚源配置' "$tmp/restore-failed"
+  grep -q 'mirrors.tuna.tsinghua.edu.cn' "$fixture"
+  test -d "$LQD_BACKUP_DIR/default"
+)
+mirror_apply official > "$tmp/restore"
+test "$(cat "$tmp/pm-actions")" = $'refresh\nupgrade'
+cmp "$fixture" "$tmp/original"
+test ! -d "$LQD_BACKUP_DIR/default"
+
+(
+  # 旧版换源没有首次快照，按系统的官方路径恢复。
+  _apt_mirror mirrors.aliyun.com rewrite "$fixture" > "$tmp/legacy-mirror"
+  cp "$tmp/legacy-mirror" "$fixture"
+  LQD_DRY_RUN=1 mirror_apply official > "$tmp/restore-legacy"
+  grep -Fq "将写入 $fixture" "$tmp/restore-legacy"
+  cmp "$fixture" "$tmp/legacy-mirror"
+  mirror_apply official > "$tmp/restore-legacy-real"
+  grep -q 'URIs: https://security.ubuntu.com/ubuntu/' "$fixture"
+)
+
+(
+  LQD_PM=pacman
+  LQD_MIRROR_BEST=aliyun
+  mirror_plan() {
+    mirror_targets=("$tmp/arch-extra.repo")
+    mirror_contents=('[lqd-mirror]')
+    mirror_sources=()
+  }
+  : > "$tmp/pm-actions"
+  mirror_apply aliyun > "$tmp/arch-change"
+  test "$(cat "$tmp/pm-actions")" = upgrade
+  test -f "$tmp/arch-extra.repo"
+  mirror_apply official > "$tmp/arch-restore"
+  test "$(cat "$tmp/pm-actions")" = $'upgrade\nupgrade'
+  test ! -e "$tmp/arch-extra.repo"
+)
+(
+  . ./lib/core.sh
+  priv() { printf '%s\n' "$*"; }
+  test "$(LQD_PM=apt pm_upgrade)" = 'env DEBIAN_FRONTEND=noninteractive apt-get upgrade -y'
+  test "$(LQD_PM=dnf pm_upgrade)" = 'dnf upgrade -y'
+  test "$(LQD_PM=yum pm_upgrade)" = 'yum update -y'
+  test "$(LQD_PM=pacman pm_upgrade)" = 'pacman -Syyu --noconfirm'
+  test "$(LQD_PM=apk pm_upgrade)" = 'apk upgrade'
+  test "$(LQD_PM=zypper pm_upgrade)" = 'zypper --non-interactive update'
+)
 
 test "$(comp_field orca 6)" = orca-ide
 test "$(comp_field magpie 6)" = magpie

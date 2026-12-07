@@ -49,10 +49,11 @@
 
       <div class="panel" id="panel-mirror">
         <h3>包管理器镜像源</h3>
-        <p class="desc">测试当前发行版仓库的响应延迟。应用时会备份源配置，刷新失败会回滚。</p>
+        <p class="desc">测速后可以切换镜像或恢复默认源。应用后会刷新索引并升级软件包。</p>
         <div class="mirror-grid" id="mirrorGrid"></div>
         <div class="row">
           <button class="ghost" id="probeBtn">测试延迟</button>
+          <button class="ghost" id="restoreMirrorBtn">恢复默认源</button>
           <button class="primary" id="applyMirrorBtn" disabled>应用所选镜像</button>
         </div>
         <div class="log small" id="mirrorLog"></div>

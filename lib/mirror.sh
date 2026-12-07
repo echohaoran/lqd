@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 测速与换源使用同一份源配置计划。
 
-LQD_BACKUP_DIR="${LQD_BACKUP_DIR:-$HOME/.local/share/lqd/backups}"
+LQD_BACKUP_DIR="${LQD_BACKUP_DIR:-/var/lib/lqd/mirror}"
 LQD_MIRRORS='aliyun|阿里云|mirrors.aliyun.com
 tuna|清华 TUNA|mirrors.tuna.tsinghua.edu.cn
 ustc|中科大 USTC|mirrors.ustc.edu.cn
@@ -13,6 +13,7 @@ official|官方源|'
 mirror_targets=()
 mirror_contents=()
 mirror_urls=()
+mirror_sources=()
 
 # APT: 保留软件包范围、签名选项、第三方源和发行版代号。
 _apt_mirror() {
@@ -79,7 +80,7 @@ _apt_mirror() {
 mirror_plan() {
   local key=$1 host='' file urls url root version arch repo base family="${LQD_OS_FAMILY:-}"
   local apt_dir="${LQD_APT_DIR:-/etc/apt}"
-  mirror_targets=(); mirror_contents=(); mirror_urls=()
+  mirror_targets=(); mirror_contents=(); mirror_urls=(); mirror_sources=()
   while IFS='|' read -r id _ domain; do
     if [ "$id" = "$key" ]; then host=$domain; break; fi
   done <<< "$LQD_MIRRORS"
@@ -137,7 +138,7 @@ mirror_plan() {
       for repo in "${repos[@]}"; do
         base="https://$host/$root/$repo/$arch/os"
         mirror_urls+=("$base/repodata/repomd.xml")
-        content+="[lqd-$repo]"$'\n'"name=LQD $repo"$'\n'"baseurl=$base/"$'\n'"enabled=1"$'\n'"gpgcheck=1"$'\n\n'
+        content+="[lqd-$repo]"$'\n'"name=LQD $repo"$'\n'"baseurl=$base/"$'\n'"enabled=1"$'\n'"gpgcheck=1"$'\n'"skip_if_unavailable=0"$'\n\n'
       done
       mirror_targets+=("/etc/yum.repos.d/lqd-mirror.repo")
       mirror_contents+=("$content")
@@ -194,59 +195,164 @@ mirror_probe() {
 }
 
 mirror_apply() (
-  local key=$1 i path backup_dir last_written=-1
+  local key=$1 i path backup_dir last_written=-1 baseline="$LQD_BACKUP_DIR/default"
   local lock="${LQD_MIRROR_LOCK:-/run/lock/lqd-mirror}"
-  mirror_plan "$key" || { err "镜像 $key 未知，或当前源配置暂无适配方案"; return 1; }
+  if [ "$key" = official ]; then
+    _mirror_default_plan || { err "当前系统没有可恢复的默认源"; return 1; }
+  else
+    mirror_plan "$key" || { err "镜像 $key 未知，或当前源配置暂无适配方案"; return 1; }
+  fi
   if [ "${LQD_DRY_RUN:-0}" = 1 ]; then
-    for path in "${mirror_targets[@]}"; do info "将写入 $path"; done
+    for i in "${!mirror_targets[@]}"; do
+      case "${mirror_sources[i]:-}" in
+        -) info "将移除 ${mirror_targets[i]}" ;;
+        *) info "将写入 ${mirror_targets[i]}" ;;
+      esac
+    done
+    [ "$LQD_PM" = pacman ] || info "将刷新 $LQD_PM 软件包索引"
+    info "将通过 $LQD_PM 升级已安装的软件包"
     return 0
   fi
-  if [ "${LQD_MIRROR_BEST:-}" != "$key" ]; then
+  if [ "$key" != official ] && [ "${LQD_MIRROR_BEST:-}" != "$key" ]; then
     mirror_probe "$key" || return 1
   fi
   priv mkdir -p "$(dirname "$lock")" &&
     priv mkdir "$lock" || { err "无法获取换源锁：$lock"; return 1; }
   trap 'priv rmdir "$lock" >/dev/null' EXIT
-  trap 'if [ "$last_written" -ge 0 ]; then _mirror_restore "$backup_dir" "$last_written"; fi; exit 1' INT TERM
-  mirror_plan "$key" || return 1
+  trap 'if [ "$last_written" -ge 0 ]; then _mirror_rollback "$backup_dir" "$last_written"; fi; exit 1' INT TERM
+  if [ "$key" = official ]; then _mirror_default_plan || return 1; else mirror_plan "$key" || return 1; fi
 
-  mkdir -p "$LQD_BACKUP_DIR" || { err "无法创建备份目录"; return 1; }
-  backup_dir=$(mktemp -d "$LQD_BACKUP_DIR/mirror.XXXXXXXX") || return 1
+  priv install -d -m 755 "$LQD_BACKUP_DIR" || { err "无法创建备份目录"; return 1; }
+  backup_dir=$(priv mktemp -d "$LQD_BACKUP_DIR/mirror.XXXXXXXX") || return 1
+  [ "$key" = official ] || priv install -d -m 755 "$baseline" || return 1
   for i in "${!mirror_targets[@]}"; do
     path=${mirror_targets[i]}
-    last_written=$i
+    priv mkdir "$backup_dir/$i" || return 1
     if [ -e "$path" ] || [ -L "$path" ]; then
-      cp -p "$path" "$backup_dir/$i" 2>/dev/null || priv cp -p "$path" "$backup_dir/$i" || return 1
+      priv cp -a -- "$path" "$backup_dir/$i/source" || return 1
+    fi
+    printf '%s\n' "$path" | priv tee "$backup_dir/$i/path" >/dev/null || return 1
+    if [ "$key" != official ]; then
+      _mirror_save_default "$backup_dir/$i" "$path" || return 1
     fi
   done
   info "备份：$backup_dir"
 
   for i in "${!mirror_targets[@]}"; do
     path=${mirror_targets[i]}
-    if ! printf '%s\n' "${mirror_contents[i]}" | priv tee "$path" >/dev/null; then
+    last_written=$i
+    if ! _mirror_write "$path" "${mirror_sources[i]:-}" "${mirror_contents[i]:-}"; then
       err "写入 $path 失败"
-      _mirror_restore "$backup_dir" "$i"
+      _mirror_rollback "$backup_dir" "$last_written"
       return 1
     fi
   done
-  if ! pm_update; then
-    err "刷新软件包索引失败"
-    _mirror_restore "$backup_dir" "$i"
-    return 1
+  if [ "$LQD_PM" = pacman ]; then
+    step "刷新软件包索引并升级"
+    if ! pm_upgrade; then
+      err "pacman 刷新或升级失败，请检查已安装的软件包状态"
+      _mirror_rollback "$backup_dir" "$last_written"
+      return 1
+    fi
+  else
+    step "刷新软件包索引"
+    if ! pm_update; then
+      err "刷新软件包索引失败"
+      _mirror_rollback "$backup_dir" "$last_written"
+      return 1
+    fi
   fi
+
   last_written=-1
-  ok "换源完成：$key"
+  if [ "$key" = official ]; then
+    if [ -d "$baseline" ]; then priv mv -T -- "$baseline" "$backup_dir/restored-default" || return 1; fi
+    ok "已恢复默认源"
+  else
+    ok "镜像源已通过软件包索引验证：$key"
+  fi
+  if [ "$LQD_PM" != pacman ]; then
+    step "升级已安装的软件包"
+    if ! pm_upgrade; then
+      err "软件包升级失败，已保留通过索引验证的源配置"
+      return 1
+    fi
+  fi
+  ok "软件包更新完成"
 )
 
-_mirror_restore() {
+# 逐文件保存 LQD 第一次改动前的状态，也记录安装时不存在的配置文件。
+_mirror_save_default() {
+  local snapshot=$1 path=$2 hash record mode=remove
+  hash=$(printf '%s' "$path" | sha256sum) || return 1
+  record="$LQD_BACKUP_DIR/default/${hash%% *}"
+  [ ! -d "$record" ] || return 0
+  priv install -d -m 755 "$snapshot/default" || return 1
+  if [ -e "$path" ] || [ -L "$path" ]; then
+    mode=copy
+    priv install -d -m 700 "$snapshot/default/data" &&
+      priv cp -a -- "$snapshot/source" "$snapshot/default/data/source" || return 1
+  fi
+  # 让普通用户预览路径，实际源文件单独存为仅管理员可访问。
+  printf '%s\n' "$path" "$mode" | priv tee "$snapshot/default/record" >/dev/null &&
+    priv chmod 644 "$snapshot/default/record" &&
+    priv mv -T -- "$snapshot/default" "$record"
+}
+
+_mirror_default_plan() {
+  local record path mode
+  mirror_targets=(); mirror_contents=(); mirror_urls=(); mirror_sources=()
+  for record in "$LQD_BACKUP_DIR"/default/*/record; do
+    [ -r "$record" ] || continue
+    { IFS= read -r path && IFS= read -r mode; } < "$record" || return 1
+    case "$mode" in
+      copy)   mirror_sources+=("${record%/record}/data/source") ;;
+      remove) mirror_sources+=("-") ;;
+      *) return 1 ;;
+    esac
+    mirror_targets+=("$path")
+  done
+  [ "${#mirror_targets[@]}" -eq 0 ] || return 0
+
+  # 兼容尚无记录的旧版换源。
+  case "$LQD_OS_FAMILY" in
+    rhel) mirror_targets=(/etc/yum.repos.d/lqd-mirror.repo); mirror_sources=("-") ;;
+    suse) mirror_targets=(/etc/zypp/repos.d/lqd-mirror.repo); mirror_sources=("-") ;;
+    *) mirror_plan official || return 1 ;;
+  esac
+}
+
+# 在目标目录暂存并原子替换，避免中断时留下部分配置。
+_mirror_write() (
+  local path=$1 source=$2 content=$3 tmp mode=644
+  if [ "$source" = - ]; then priv rm -f -- "$path"; return; fi
+  tmp=$(priv mktemp -d "${path%/*}/.lqd.XXXXXXXX") || return 1
+  trap 'priv rm -f -- "$tmp/source"; priv rmdir -- "$tmp"' EXIT
+  if [ -n "$source" ]; then
+    priv cp -a -- "$source" "$tmp/source" || return 1
+  else
+    if [ -f "$path" ]; then
+      mode=$(priv stat -L -c '%a' "$path") || return 1
+    fi
+    printf '%s\n' "$content" | priv tee "$tmp/source" >/dev/null &&
+      priv chmod "$mode" "$tmp/source" || return 1
+  fi
+  priv mv -fT -- "$tmp/source" "$path"
+)
+
+_mirror_rollback() {
   local backup_dir=$1 last=$2 i path failed=0
   for ((i = last; i >= 0; i--)); do
     path=${mirror_targets[i]}
-    if [ -f "$backup_dir/$i" ]; then
-      priv cp -p "$backup_dir/$i" "$path" || failed=1
+    if priv test -e "$backup_dir/$i/source" || priv test -L "$backup_dir/$i/source"; then
+      _mirror_write "$path" "$backup_dir/$i/source" "" || failed=1
     else
-      priv rm -f -- "$path" || failed=1
+      _mirror_write "$path" - "" || failed=1
     fi
   done
-  if [ "$failed" = 0 ]; then warn "已回滚源配置"; else err "回滚失败，请检查备份目录 $backup_dir"; fi
+  if [ "$failed" = 0 ]; then
+    warn "已回滚源配置"
+    pm_update || warn "原软件源索引刷新失败，请检查网络后重试"
+  else
+    err "回滚失败，请检查备份目录 $backup_dir"
+  fi
 }

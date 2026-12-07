@@ -249,15 +249,19 @@ function renderMirrors() {
   }
   $('#applyMirrorBtn').disabled = state.mirrorBusy || state.mirrorResults.get(state.mirror) === null;
   $('#probeBtn').disabled = state.mirrorBusy;
+  $('#restoreMirrorBtn').disabled = state.mirrorBusy || state.busy;
   updateComponentControls();
 }
 
-async function applyMirror() {
-  const m = MIRRORS.find((x) => x.key === state.mirror);
+async function applyMirror(restore = false) {
+  const m = MIRRORS.find((x) => x.key === (restore ? 'official' : state.mirror));
   if (!m || state.mirrorBusy || state.busy) return;
+  restore = m.key === 'official';
+  const action = restore ? '恢复默认源并覆盖源文件中后续的手动编辑' : `切换到「${m.name}」`;
   const ok = await window.lqd.confirm({
-    title: '确认换源',
-    message: `将把包管理器切换到「${m.name}」。\n\n会先备份现有配置；验证失败会自动回滚。`,
+    title: restore ? '确认恢复默认源' : '确认换源',
+    message: `将${action}，随后刷新索引并升级已安装的软件包。`,
+    cancelDefault: true,
   });
   if (!ok) return;
 
@@ -269,9 +273,9 @@ async function applyMirror() {
   });
   const runner = state.system && !state.system.isRoot ? window.lqd.runPrivileged : window.lqd.run;
   try {
-    const res = await runner(['mirror', m.key]);
+    const res = await runner(['mirror', restore ? '--restore' : m.key]);
     if (res.stderr) appendLog('#mirrorLog', res.stderr.trim(), 'line-warn');
-    if (res.code !== 0) appendLog('#mirrorLog', `换源失败（退出码 ${res.code}）`, 'line-err');
+    if (res.code !== 0) appendLog('#mirrorLog', `操作未完成（退出码 ${res.code}）`, 'line-err');
   } catch (error) {
     appendLog('#mirrorLog', error.message, 'line-err');
   } finally {
@@ -308,7 +312,8 @@ async function runDoctor() {
 
 function bind() {
   $('#installBtn').addEventListener('click', runComponentAction);
-  $('#applyMirrorBtn').addEventListener('click', applyMirror);
+  $('#applyMirrorBtn').addEventListener('click', () => applyMirror());
+  $('#restoreMirrorBtn').addEventListener('click', () => applyMirror(true));
   $('#doctorBtn').addEventListener('click', runDoctor);
 
   $('#componentMode').addEventListener('click', () => {

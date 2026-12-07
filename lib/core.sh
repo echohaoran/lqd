@@ -171,7 +171,7 @@ priv() {
   if [ "$LQD_IS_ROOT" = "1" ]; then
     "$@"
   elif [ "$LQD_HAS_SUDO" = "1" ]; then
-    sudo -n "$@" 2>/dev/null || sudo "$@"
+    sudo "$@"
   else
     err "需要管理员权限，但当前用户既不是 root 也没有 sudo"
     return 1
@@ -182,11 +182,23 @@ priv() {
 pm_update() {
   case "$LQD_PM" in
     apt)    priv apt-get -o APT::Update::Error-Mode=any update -qq ;;
-    dnf)    priv dnf makecache -q ;;
+    dnf)    priv dnf --refresh makecache -q ;;
     yum)    priv yum makecache -q ;;
-    pacman) priv pacman -Sy --noconfirm ;;
+    pacman) priv pacman -Syy --noconfirm ;;
     apk)    priv apk update -q ;;
-    zypper) priv zypper --non-interactive refresh ;;
+    zypper) priv zypper --non-interactive refresh --force ;;
+    *) return 1 ;;
+  esac
+}
+
+pm_upgrade() {
+  case "$LQD_PM" in
+    apt)    priv env DEBIAN_FRONTEND=noninteractive apt-get upgrade -y ;;
+    dnf)    priv dnf upgrade -y ;;
+    yum)    priv yum update -y ;;
+    pacman) priv pacman -Syyu --noconfirm ;;
+    apk)    priv apk upgrade ;;
+    zypper) priv zypper --non-interactive update ;;
     *) return 1 ;;
   esac
 }

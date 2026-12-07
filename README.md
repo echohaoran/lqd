@@ -193,7 +193,7 @@ npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_N
 ## 检测与换源
 
 ```bash
-./lqd                            # 方向键移动，空格勾选，回车安装
+./lqd                            # 打开终端工作区
 ./lqd detect                     # 查看发行版、架构和包管理器
 ./lqd doctor                     # 查看组件安装状态
 ./lqd list                       # 列出组件
@@ -202,11 +202,15 @@ npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_N
 ./lqd mirror --auto --dry-run    # 测速后预览换源路径
 ./lqd mirror --auto              # 选择最快可用镜像并换源
 ./lqd mirror aliyun              # 测试指定镜像后换源
+./lqd mirror --restore --dry-run # 预览恢复和软件包更新
+./lqd mirror --restore           # 恢复默认源并更新软件包
 ```
 
 测速请求当前发行版的仓库元数据，按每个候选源中响应最慢的端点排序。超时或 HTTP 失败的镜像会标为不可用。官方源参与测速对照。`--test` 和 `--dry-run` 均可使用 `--json`，GUI 也会展示每个镜像的延迟并选中最快可用候选。
 
-换源前备份到 `~/.local/share/lqd/backups`。刷新失败时恢复原有文件并清理本次新建的配置。APT 处理 `.list` 和 `.sources` 中识别出的发行版源，保留第三方源和签名设置。
+换源和恢复前会备份到 `/var/lib/lqd/mirror`，随后刷新软件包索引并升级已安装的软件包。Arch 使用 `pacman -Syyu` 一次完成刷新和升级。索引刷新失败时，LQD 会恢复本次操作前的源配置并尝试刷新原索引。使用独立刷新命令的系统若在升级阶段失败，会保留已通过索引验证的源配置。已升级的软件包版本由包管理器管理。
+
+`lqd mirror --restore` 优先恢复 LQD 首次修改前的源文件，也会移除 LQD 当时新增的仓库文件。恢复会覆盖这些源文件后续的手动编辑。旧版本留下的换源没有记录时，LQD 使用已知的发行版官方源，或移除 LQD 添加的附加仓库。APT 换源保留第三方源和签名设置。
 
 | 发行版或家族 | 包管理器 | 换源范围 |
 |---|---|---|
@@ -240,11 +244,11 @@ npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_N
 
 ![LQD 图形界面的系统信息与组件状态](./docs/screenshots/gui-doctor.gif)
 
-### 终端选单 · 键盘勾选
+### 终端工作区 · 键盘和鼠标
 
-在同一个选单里勾选 AI Agent、应用商店、开发环境和基础工具。
+顶部有安装、卸载、换源、检测、体检、清单和帮助七个页签。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`7` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空，`p` 预览。换源页按 `t` 测所选镜像，`p` 预览操作，回车执行。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
 
-![LQD 终端选单中勾选了四个组件](./docs/screenshots/terminal-tui.gif)
+![LQD 早期终端选单中的组件勾选演示](./docs/screenshots/terminal-tui.gif)
 
 ### 命令行 · 系统检测与组件列表
 

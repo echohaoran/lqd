@@ -8,6 +8,7 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - [Electron 主进程](../gui/main.js) 通过 JSON 调用 CLI。GUI 将系统软件包的提权安装与当前用户的应用安装分开执行。
 - [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[GitHub Actions](../.github/workflows/build.yml) 测试三个 Linux 容器并构建 x64 AppImage，`v*` 标签触发 Release。
 - 从终端管道执行安装器时，通过控制终端打开刚安装的 TUI。无终端环境只执行安装，可用于 CI。
+- 终端工作区的页签包括安装、卸载、换源、检测、体检、清单和帮助。键盘和 xterm SGR 鼠标事件使用同一套列表，操作日志显示在终端滚动缓冲区，执行完可以返回工作区。
 - [`lib/uninstall.sh`](../lib/uninstall.sh) 为 CLI、TUI 和桌面界面提供卸载。用户目录中的二进制文件通过安装时记录的哈希或已知发布哈希校验。Kiro、Zed 使用 LQD 的应用目录，npm 包使用原用户前缀，Qoder CN 和星火通过 `dpkg --remove` 移除。支持范围及旧版本兼容见 [README](../README.md#卸载组件)。
 - [静态首页](../site/index.html)由 [`scripts/build-pages.sh`](../scripts/build-pages.sh)打包到 `dist/pages`。[Pages 部署工作流](../.github/workflows/pages.yml)注入站点地址和最新正式版产物链接，首页同时提供同站构建的 CLI 和校验文件。
 - README、首页和 favicon 共用[终端 Logo](../gui/build/icon.svg)，支持 SVG 动画的界面会让提示符缓慢变亮和变暗。修改 Logo 外观后，在仓库根目录运行 `rsvg-convert -w 512 -h 512 -o gui/build/icon.png gui/build/icon.svg`，同步桌面安装包的图标。
@@ -28,3 +29,5 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - 在 Ubuntu 24.04 arm64 容器中已完成 Node.js、Orca 和 Magpie 的实际安装。Orca 和 Magpie 的 amd64 产物也已完整下载并通过 SHA-256 校验。LQD 的 Linux x64 AppImage 已从 npmmirror 成功构建，Linux 桌面启动仍待验证。
 - Komi 的 amd64 AppImage 已完成下载校验和用户目录安装。星火已在 Ubuntu 24.04 arm64 容器中完成 APT 安装，并验证 `doctor` 状态与重复安装跳过。两款商店的 Linux 桌面启动仍待验证。
 - 当前测速为 HTTP 元数据延迟测试，结果受本地网络和镜像状态影响。RHEL 衍生版与 openSUSE Leap 的适配镜像作为附加仓库，保留已配置的仓库。其余换源范围见 [README](../README.md#检测与换源)。
+- 换源和恢复默认源共用备份、配置写入、索引刷新和升级流程。首次修改前的源文件保存在 `/var/lib/lqd/mirror/default`，每次操作的备份也保存在该系统目录下。APT 等先刷新再升级，pacman 一次刷新并升级。
+- Ubuntu 24.04 的隔离 APT 仓库验证了换源后刷新索引、升级测试包，以及恢复原配置后再次刷新。伪终端验证了管道安装后启动工作区、键盘切页、鼠标点选、滚轮和退出时恢复终端状态。
