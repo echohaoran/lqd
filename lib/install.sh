@@ -35,6 +35,7 @@ chrome|Google Chrome|browser|支持 Google 账号同步和 Chrome 扩展||google
 chromium|Chromium|browser|开源 Chromium 浏览器，支持 Chrome 扩展||chromium|0|使用发行版软件仓库
 zen|Zen Browser|browser|基于 Firefox，提供工作区和分屏浏览||zen|0|参阅 Zen Browser 官方下载页
 firefox|Mozilla Firefox|browser|开源浏览器，支持扩展和跟踪保护||firefox|0|使用发行版软件仓库
+rime|RIME 中文输入法|input|按桌面推荐输入法框架，自动安装雾凇拼音||rime|0|lqd rime install
 node|Node.js LTS|dev|运行 JavaScript 和 npm 命令行工具||node|0|通过 Node.js 镜像或发行版包管理器安装
 python|Python 3|dev|运行 Python 脚本，支持 pip 和虚拟环境||python3|0|apt install python3 python3-pip python3-venv
 rust|Rust|dev|用 rustup 管理工具链，用 Cargo 构建||cargo|0|curl https://sh.rustup.rs -sSf | sh -s -- -y
@@ -61,6 +62,7 @@ comp_kind_label() {
     office) printf '办公助手' ;;
     store)  printf '应用商店' ;;
     browser) printf '浏览器' ;;
+    input) printf '输入法' ;;
     dev)    printf '开发环境' ;;
     tool)   printf '基础工具' ;;
     *)      printf '%s' "$1" ;;
@@ -95,6 +97,7 @@ comp_version() {
       return
       ;;
     orca-ide|komi-store|zcode|kiro|zed|zen) return 0 ;; # 版本探测不启动桌面应用。
+    rime) return 0 ;;
   esac
   has "$bin" || return 1
   case "$bin" in
@@ -112,6 +115,7 @@ comp_installed() {
     spark-store) _deb_version spark-store >/dev/null; return ;;
     qoder-cn) _deb_version qoder-cn-ide >/dev/null; return ;;
     workbuddy) comp_version workbuddy >/dev/null; return ;;
+    rime) _rime_installed; return ;;
     edge|chrome|chromium|firefox)
       _browser_installed "$1" >/dev/null && return 0
       case "$1" in
@@ -882,6 +886,7 @@ install_one() {
     err "未知组件：$key"
     return 1
   fi
+  if [ "$key" = rime ]; then install_rime; return; fi
 
   local name bin needs_node manual
   name=$(comp_field "$key" 2)

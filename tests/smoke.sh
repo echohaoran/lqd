@@ -31,6 +31,7 @@ cp "$fixture" "$tmp/original"
 . ./lib/mirror.sh
 . ./lib/system-config.sh
 . ./lib/install.sh
+. ./lib/rime.sh
 . ./lib/uninstall.sh
 LQD_OS_ID=ubuntu
 LQD_OS_FAMILY=debian
@@ -397,6 +398,60 @@ test "$(comp_field workbuddy 3)" = office
       test "$4" = "$(printf '%064x' 255)"
   }
   LQD_PM=dnf LQD_ARCH=amd64 _install_browser edge
+)
+(
+  export HOME="$tmp/rime-user" XDG_DATA_HOME="$tmp/rime-data" XDG_CONFIG_HOME="$tmp/rime-config"
+  unset XMODIFIERS GTK_IM_MODULE QT_IM_MODULE XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION
+  test "$(comp_field rime 3)" = input
+  test "$(XDG_CURRENT_DESKTOP=ubuntu:GNOME _rime_recommend)" = ibus
+  test "$(XDG_CURRENT_DESKTOP=KDE _rime_recommend)" = fcitx5
+  test "$(XDG_CURRENT_DESKTOP=KDE XMODIFIERS=@im=ibus _rime_recommend)" = ibus
+  test "$(XDG_CURRENT_DESKTOP=GNOME QT_IM_MODULE=fcitx _rime_recommend)" = fcitx5
+  test "$(_rime_data_dir ibus)" = "$XDG_CONFIG_HOME/ibus/rime"
+  test "$(_rime_data_dir fcitx5)" = "$XDG_DATA_HOME/fcitx5/rime"
+
+  pm_install() { test "$*" = 'ibus ibus-rime librime-plugin-lua'; }
+  apt-cache() { printf '  Candidate: 1.10.0\n'; }
+  LQD_PM=apt _rime_install_packages ibus
+  apt-cache() { printf '  Candidate: 1.7.3\n'; }
+  if LQD_PM=apt _rime_install_packages ibus >/dev/null; then exit 1; fi
+  if install_rime ibus </dev/null >/dev/null; then exit 1; fi
+  test ! -d "$XDG_CONFIG_HOME"
+
+  _rime_engine_installed() { return 0; }
+  fixture_dir="$tmp/rime-archive"
+  mkdir -p "$fixture_dir"
+  _get_release() {
+    local output=$1 revision=$3 fixture="$fixture_dir/rime-ice-$3"
+    test "$2" = rime
+    mkdir -p "$fixture"/{cn_dicts,en_dicts,lua,opencc}
+    printf 'schema_list:\n  - schema: rime_ice\n' > "$fixture/default.yaml"
+    printf 'fixture\n' > "$fixture/rime_ice.schema.yaml"
+    cp "$fixture/rime_ice.schema.yaml" "$fixture/rime_ice.dict.yaml"
+    cp "$fixture/rime_ice.schema.yaml" "$fixture/symbols_v.yaml"
+    cp "$fixture/rime_ice.schema.yaml" "$fixture/custom_phrase.txt"
+    tar -czf "$output" -C "$fixture_dir" "rime-ice-$revision"
+  }
+  ibus_dir=$(_rime_data_dir ibus)
+  mkdir -p "$ibus_dir"
+  printf 'patch: {}\n' > "$ibus_dir/default.custom.yaml"
+  printf 'my phrases\n' > "$ibus_dir/custom_phrase.txt"
+  _rime_install_data ibus
+  grep -Fx 'patch: {}' "$ibus_dir/default.custom.yaml"
+  grep -Fx 'my phrases' "$ibus_dir/custom_phrase.txt"
+  test ! -f "$ibus_dir/default.yaml"
+  comp_installed rime
+  _rime_install_data fcitx5
+  grep -F 'schema: rime_ice' "$(_rime_data_dir fcitx5)/default.yaml"
+
+  export XDG_DATA_HOME="$tmp/rime-existing"
+  fcitx_dir=$(_rime_data_dir fcitx5)
+  mkdir -p "$fcitx_dir/build"
+  printf 'schema_list:\n  - schema: luna_pinyin\n' > "$fcitx_dir/build/default.yaml"
+  _rime_install_data fcitx5
+  grep -Fx '  "schema_list/@next": {schema: rime_ice}' "$fcitx_dir/default.custom.yaml"
+  grep -F 'schema: luna_pinyin' "$fcitx_dir/build/default.yaml"
+  test ! -f "$fcitx_dir/default.yaml"
 )
 printf 'damaged\n' > "$tmp/bad"
 printf 'verified\n' > "$tmp/good"

@@ -22,9 +22,11 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - 编程 IDE 包含 Kiro、Qoder CN IDE 和 Zed。Kiro 与 Zed 解包到用户目录，Qoder CN IDE 用国内 OSS 固定版本的 deb 包并通过 APT 安装。预置路径见 [README](../README.md#下载来源)。
 - 应用商店包含 Komi 的 amd64 AppImage 和星火的 amd64、arm64 `.deb`。Komi 安装到用户目录，星火通过 APT 安装并通过 `dpkg-query` 检测状态。两者复用预置文件、自建镜像和 SHA-256 校验。
 - 浏览器包含 Microsoft Edge、Google Chrome、Chromium、Zen Browser 和 Firefox。Edge 使用官方 amd64 软件包，Chrome 同时支持 arm64，均从官方元数据发现并校验。Zen 使用可校验的上游归档，Chromium 和 Firefox 使用发行版软件仓库或 Ubuntu Snap。
+- [`lib/rime.sh`](../lib/rime.sh) 根据当前输入法和桌面环境推荐 Fcitx 5 或 IBus，经确认后安装框架与 RIME 引擎。雾凇拼音从经过 SHA-256 校验的上游归档安装到当前用户的输入法目录，保留已有自定义文件。GUI 分开执行提权安装和用户目录写入。
 
 ## 验证与适配范围
 
+- RIME 的 Fcitx 5、IBus 安装与雾凇拼音词库编译已在 Ubuntu 24.04 arm64 容器验证。终端确认取消、GUI 提权分离、镜像校验和已有配置保留均已验证。
 - 系统配置已在 Ubuntu 24.04 容器的隔离网卡上验证 NetworkManager 回退、持久化固定 IP 和临时 DNS。Netplan 已验证配置生成。Hosts 冒烟测试覆盖演练、备份、保留自定义别名和重复执行。
 - Chrome 和 Zen 已在 Ubuntu 24.04 arm64 容器完成安装，Edge 的 deb 和 rpm 来源已核对官方版本元数据与 SHA-256。
 - LQD 桌面版的 deb 和 rpm 分别在 Ubuntu 24.04 arm64、Fedora 43 arm64 安装验证。在 Ubuntu 24.04 arm64 上，通过 Xvfb 验证 deb 和 AppImage 均能打开桌面窗口。AppImage 也验证了用户目录安装、应用菜单启动器和内置 CLI 提取。构建时会修正旧版 arm64 AppImage 运行时的 zlib 依赖名称。

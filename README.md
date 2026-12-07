@@ -165,6 +165,24 @@ Hermes Agent 安装完成后运行 `hermes setup` 配置模型。Grok 与 Antigr
 
 Chromium 和 Firefox 优先使用当前发行版配置的仓库，Ubuntu 的 Snap 版本需要可用的 `snapd` 和 Snap Store。Zen 优先使用预置包、自建镜像和 GitHub 下载镜像。Edge、Chrome 从官方元数据读取稳定版的版本与 SHA-256，包文件可通过 `LQD_RELEASE_DIR` 或 `LQD_RELEASE_BASE_URL` 加速，目录为 `<edge 或 chrome>/<上游元数据中的版本>/<官方文件名>`。运行时仍需访问官方元数据。
 
+### ⌨️ 输入法
+
+| 组件 | 安装内容 | 用途 | 上游项目 |
+|---|---|---|---|
+| `rime` | Fcitx 5 或 IBus、RIME 引擎和雾凇拼音 | 根据桌面推荐输入法，提供全拼、双拼和离线词库 | [Rime](https://rime.im/) · [雾凇拼音](https://github.com/iDvel/rime-ice) |
+
+在「安装 → 输入法」选中 RIME，确认推荐后安装。LQD 优先识别当前会话的输入法，GNOME 等桌面默认推荐 IBus，KDE 等桌面默认推荐 Fcitx 5。也可从命令行指定框架。
+
+```bash
+lqd install rime
+lqd rime install fcitx5
+lqd rime install ibus
+```
+
+安装后在 Fcitx 5 设置或系统的 IBus 输入源中添加 Rime，再从 Rime 菜单重新部署并选择「雾凇拼音」。词库安装到当前用户的 Fcitx 5 或 IBus 数据目录。已有自定义文件会保留。如果自定义方案列表未包含雾凇拼音，添加 `rime_ice` 后重新部署。
+
+框架与 Lua 插件通过发行版的软件源安装。雾凇拼音需要 librime 1.8.5 或更新版本，Ubuntu 22.04 的默认软件源版本较旧。词库支持 `LQD_RELEASE_DIR`、`LQD_RELEASE_BASE_URL` 和 GitHub 下载镜像，下载后按固定上游提交的 SHA-256 校验。自建镜像路径为 `rime/fbcc4a40e88062ec5924df7b302dc4c0e9f45359/rime-ice.tar.gz`。
+
 ### 🧰 开发环境与基础工具
 
 | 组件 | 安装内容 | 用途 |
@@ -301,7 +319,7 @@ lqd system repair-hosts
 
 ### 终端工作区 · 键盘和鼠标
 
-顶部有安装、卸载、换源、检测、体检、清单、帮助、LQD 和系统配置九个页签。安装、卸载和清单按 AI Agent、编程 IDE、办公助手、应用商店、浏览器、开发环境和基础工具分组。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`9` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空。换源页按 `t` 测所选镜像，回车执行所选操作。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
+顶部有安装、卸载、换源、检测、体检、清单、帮助、LQD 和系统配置九个页签。安装、卸载和清单按 AI Agent、编程 IDE、办公助手、应用商店、浏览器、输入法、开发环境和基础工具分组。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`9` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空。换源页按 `t` 测所选镜像，回车执行所选操作。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
 
 ![LQD 早期终端选单中的组件勾选演示](./docs/screenshots/terminal-tui.gif)
 

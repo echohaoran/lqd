@@ -21,6 +21,7 @@ const KIND_LABEL = {
   office: '办公助手',
   store: '应用商店',
   browser: '浏览器',
+  input: '输入法',
   dev: '开发环境',
   tool: '基础工具',
 };
@@ -172,11 +173,22 @@ async function runComponentAction() {
   const removing = command === 'uninstall';
   const action = removing ? '卸载' : '安装';
   const names = state.components.filter((c) => state.selected.has(c.key)).map((c) => c.name);
-  const detail = removing ? '保留用户配置和共享依赖。' : '系统级组件可能需要管理员权限。';
+  let detail = removing ? '保留用户配置和共享依赖。' : '系统级组件可能需要管理员权限。';
+  let rimeFrontend;
+  if (!removing && keys.includes('rime')) {
+    const plan = await window.lqd.run(['rime', 'plan']);
+    const recommendation = plan.events.find((event) => event.id === 'rime-plan')?.data;
+    if (plan.code !== 0 || !recommendation) {
+      appendLog('#log', '无法读取 RIME 输入法推荐。', 'line-err');
+      return;
+    }
+    rimeFrontend = recommendation.frontend;
+    detail += `\n推荐使用 ${recommendation.label} 安装 RIME，并加入雾凇拼音。`;
+  }
   const ok = await window.lqd.confirm({
     title: `确认${action}`,
     message: `将${action} ${names.join('、')}\n\n${detail}`,
-    cancelDefault: removing,
+    cancelDefault: removing || Boolean(rimeFrontend),
   });
   if (!ok) return;
 
@@ -193,6 +205,7 @@ async function runComponentAction() {
   const systemKeys = ['python', 'git', 'docker', 'build-essential', 'spark-store', 'qoder-cn', 'workbuddy', 'edge', 'chrome', 'chromium', 'firefox'];
   if (nodeUsesPackageManager) systemKeys.push('node');
   const targets = new Set(keys);
+  if (rimeFrontend) targets.delete('rime');
   if (!removing && nodeUsesPackageManager && state.components.some((c) => c.needsNode && targets.has(c.key))) {
     if (!state.components.find((c) => c.key === 'node')?.installed) targets.add('node');
   }
@@ -204,6 +217,16 @@ async function runComponentAction() {
   const user = [...targets].filter((key) => !needsPrivilege(key));
   let failed = false;
   try {
+    if (rimeFrontend) {
+      for (const [phase, run] of [['packages', privileged], ['data', window.lqd.run]]) {
+        const { code, stderr } = await run(['rime', phase, rimeFrontend, '--yes']);
+        if (stderr) appendLog('#log', stderr.trim(), 'line-warn');
+        if (code !== 0) {
+          failed = true;
+          break;
+        }
+      }
+    }
     for (const [group, run] of [[system, privileged], [user, window.lqd.run]]) {
       if (!group.length) continue;
       const { code, stderr } = await run(removing ? [command, '--yes', ...group] : [command, ...group]);
