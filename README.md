@@ -16,6 +16,7 @@
   <a href="#快速安装">🚀 快速安装</a> &nbsp;·&nbsp;
   <a href="#组件与上游友链">📦 组件与友链</a> &nbsp;·&nbsp;
   <a href="#检测与换源">⚡ 检测与换源</a> &nbsp;·&nbsp;
+  <a href="#功能截图">📸 功能截图</a> &nbsp;·&nbsp;
   <a href="#开发与构建">🛠️ 开发与构建</a>
 </p>
 
@@ -148,6 +149,48 @@ npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_N
 | openSUSE Leap | zypper | x86_64 的 OSS 附加仓库 |
 
 系统检测也识别其他同家族发行版。系统软件包的可用性由发行版和已配置的软件源决定。
+
+## 功能截图
+
+截图使用隔离的 Ubuntu 24.04 arm64 环境。镜像延迟为截图时的实测结果。
+
+### 图形界面 · 组件安装
+
+左侧选择组件，右侧查看安装进度和结果。
+
+![LQD 图形界面的组件勾选与安装日志](./docs/screenshots/gui-install.png)
+
+### 图形界面 · 镜像测速与换源
+
+镜像卡片显示实测延迟，下方日志记录所选镜像的应用结果。
+
+![LQD 图形界面的镜像延迟与换源结果](./docs/screenshots/gui-mirror.png)
+
+### 图形界面 · 环境体检
+
+查看发行版、架构、libc 和组件的安装状态与版本。
+
+![LQD 图形界面的系统信息与组件状态](./docs/screenshots/gui-doctor.png)
+
+### 终端选单 · 键盘勾选
+
+在同一个选单里勾选 AI Agent、应用商店、开发环境和基础工具。
+
+![LQD 终端选单中勾选了四个组件](./docs/screenshots/terminal-tui.png)
+
+### 命令行 · 系统检测与组件列表
+
+![终端中执行 lqd detect 和 lqd list 的输出](./docs/screenshots/terminal-overview.png)
+
+### 命令行 · 安装与换源演练
+
+使用 `--dry-run` 预览待安装组件和换源目标文件。
+
+![终端中安装演练、镜像测速与换源计划的输出](./docs/screenshots/terminal-preview.png)
+
+### 命令行 · 单文件构建与本地安装
+
+![终端中生成并验证 lqd.sh 后，运行 LQD 安装器的输出](./docs/screenshots/terminal-portable.png)
 
 ## 开发与构建
 
