@@ -9,6 +9,7 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 - [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[GitHub Actions](../.github/workflows/build.yml) 测试三个 Linux 容器并构建 x64 AppImage，`v*` 标签触发 Release。
 - 从终端管道执行安装器时，通过控制终端打开刚安装的 TUI。无终端环境只执行安装，可用于 CI。
 - 终端工作区的页签包括安装、卸载、换源、检测、体检、清单和帮助。键盘和 xterm SGR 鼠标事件使用同一套列表，操作日志显示在终端滚动缓冲区，执行完可以返回工作区。
+- 安装、卸载和清单按组件类型分组。Muse CLI 指 Meta Muse Code，使用固定版本的官方 Linux 二进制。WorkBuddy 桌面版使用腾讯官方 deb 或 rpm，并按系统包状态提供卸载。
 - [`lib/uninstall.sh`](../lib/uninstall.sh) 为 CLI、TUI 和桌面界面提供卸载。用户目录中的二进制文件通过安装时记录的哈希或已知发布哈希校验。Kiro、Zed 使用 LQD 的应用目录，npm 包使用原用户前缀，Qoder CN 和星火通过 `dpkg --remove` 移除。支持范围及旧版本兼容见 [README](../README.md#卸载组件)。
 - [静态首页](../site/index.html)由 [`scripts/build-pages.sh`](../scripts/build-pages.sh)打包到 `dist/pages`。[Pages 部署工作流](../.github/workflows/pages.yml)注入站点地址和最新正式版产物链接，首页同时提供同站构建的 CLI 和校验文件。
 - README、首页和 favicon 共用[终端 Logo](../gui/build/icon.svg)，支持 SVG 动画的界面会让提示符缓慢变亮和变暗。修改 Logo 外观后，在仓库根目录运行 `rsvg-convert -w 512 -h 512 -o gui/build/icon.png gui/build/icon.svg`，同步桌面安装包的图标。
@@ -24,6 +25,7 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 
 - [`tests/smoke.sh`](../tests/smoke.sh) 覆盖镜像延迟排序、失败端点、APT deb822 改写、回滚和产物 SHA-256 校验。在 Ubuntu 22.04、24.04 和 Debian 12 容器中已验证构建、CLI 换源演练和安装器。Ubuntu 24.04 arm64 还实测了阿里云测速、换源及索引刷新。
 - 卸载冒烟测试覆盖演练、拒绝删除被替换的二进制、用户 npm 前缀、deb 包和桌面应用目录。Ubuntu 24.04 的伪终端测试验证管道安装后直接打开 TUI、切换卸载、取消和确认。无终端环境验证只执行安装。
+- Muse CLI 和 WorkBuddy 已在 Ubuntu 24.04 arm64 验证安装和卸载。两种架构的 Muse 二进制与 WorkBuddy 的四个 deb、rpm 包均通过上游 SHA-256 校验。WorkBuddy 图形启动和 rpm 系统实装待验证。
 - Hermes Agent、OpenClaw、DeepSeek Harness、ZCode、Grok Build 和 Google Antigravity CLI 已在 Ubuntu 24.04 arm64 中完成安装和重复安装检查。Hermes Agent 使用上游低内存构建模式完成了终端界面与 Web 界面的构建。ZCode 的 Linux 桌面启动待验证。
 - Prime Agent、Qwen Code、Kimi Code、CodeBuddy Code、GitHub Copilot CLI、Kiro IDE、Qoder CN IDE 和 Zed 已在 Ubuntu 24.04 arm64 容器完成安装。Prime Agent 验证了 Python 内核初始化，Kimi Code 另在 Alpine arm64 验证 npm 安装。测试网络出口在香港，三个 IDE 的图形启动及大陆网络部署仍待验证。
 - 在 Ubuntu 24.04 arm64 容器中已完成 Node.js、Orca 和 Magpie 的实际安装。Orca 和 Magpie 的 amd64 产物也已完整下载并通过 SHA-256 校验。LQD 的 Linux x64 AppImage 已从 npmmirror 成功构建，Linux 桌面启动仍待验证。

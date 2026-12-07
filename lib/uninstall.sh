@@ -12,6 +12,14 @@ uninstall_target() {
       printf 'deb|%s\n' "$pkg"
       return 0
       ;;
+    workbuddy)
+      case "$LQD_PM" in
+        apt) _deb_version workbuddy >/dev/null && printf 'deb|workbuddy\n' ;;
+        dnf|yum|zypper) _rpm_version workbuddy >/dev/null && printf 'rpm|workbuddy\n' ;;
+        *) return 1 ;;
+      esac
+      return
+      ;;
     kiro|zed)
       target=$(readlink "$prefix/bin/$key") || return 1
       version=${target#"../share/lqd/apps/$key-"}
@@ -21,7 +29,7 @@ uninstall_target() {
       printf 'tree|%s\n' "$key-$version"
       return 0
       ;;
-    orca|magpie|zcode|antigravity|komi-store|kimi-code)
+    orca|magpie|zcode|antigravity|komi-store|kimi-code|muse-cli)
       bin=$(comp_field "$key" 6)
       if [ -f "$prefix/bin/$bin" ] && [ ! -L "$prefix/bin/$bin" ] &&
          { [ -f "$prefix/share/lqd/binaries/$key.sha256" ] || _binary_release_sha "$key" >/dev/null; }; then
@@ -92,6 +100,9 @@ uninstall_one() {
     deb)
       # dpkg 在有反向依赖时拒绝卸载，保留配置文件。
       priv dpkg --remove "$value" >&2 || rc=$?
+      ;;
+    rpm)
+      priv rpm -e "$value" >&2 || rc=$?
       ;;
   esac
   if [ "$rc" -ne 0 ]; then

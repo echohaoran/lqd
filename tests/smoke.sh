@@ -164,6 +164,37 @@ done
 for key in kiro qoder-cn zed; do
   test "$(comp_field "$key" 3)" = ide
 done
+test "$(comp_field zcode 3)" = ide
+test "$(comp_field muse-cli 6)" = muse
+test "$(comp_field workbuddy 3)" = office
+(
+  LQD_ARCH=arm64
+  LQD_LIBC=glibc
+  _install_binary() {
+    test "$1:$2:$4" = muse-cli:muse:muse-aarch64-linux
+  }
+  _install_muse_cli
+  _install_package_file() {
+    case "$LQD_PM:$3" in
+      apt:WorkBuddy-linux-arm64-deb-*.deb|dnf:WorkBuddy-linux-arm64-rpm-*.rpm) ;;
+      *) return 1 ;;
+    esac
+    [[ "$5" = "https://download.codebuddy.cn/workbuddy/saas/"*"/$3" ]]
+  }
+  LQD_PM=apt _install_workbuddy
+  LQD_PM=dnf _install_workbuddy
+  rpm() {
+    case "$*" in
+      '-q --qf %{VERSION}\n workbuddy') printf '5.11.8\n' ;;
+      '-e workbuddy') touch "$tmp/removed-workbuddy" ;;
+      *) return 1 ;;
+    esac
+  }
+  LQD_PM=dnf
+  test "$(uninstall_target workbuddy)" = 'rpm|workbuddy'
+  LQD_YES=1 uninstall_many workbuddy
+  test -f "$tmp/removed-workbuddy"
+)
 (
   npm() { :; }
   node() { printf '%s\n' "$node_version"; }

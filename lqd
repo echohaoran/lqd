@@ -61,9 +61,10 @@ usage() {
 
 组件：
   Agent：opencode  pi  codex  claude  orca  hermes-agent  openclaw
-         deepseek-harness  zcode  grok  antigravity  magpie  prime-agent
-         qwen-code  kimi-code  codebuddy-code  copilot-cli
-  编程 IDE：kiro  qoder-cn  zed
+         deepseek-harness  grok  antigravity  magpie  prime-agent
+         qwen-code  kimi-code  codebuddy-code  copilot-cli  muse-cli
+  编程 IDE：zcode  kiro  qoder-cn  zed
+  办公助手：workbuddy
   应用商店：komi-store  spark-store
   开发：node  python  rust  go  git  docker
   工具：build-essential
@@ -150,13 +151,7 @@ EOF
     [ -z "$key" ] && continue
     if [ "$kind" != "$last" ]; then
       last=$kind
-      case "$kind" in
-        agent) printf '  %sAI Agent%s\n' "$C_RED" "$C_RESET" ;;
-        ide)   printf '  %s编程 IDE%s\n' "$C_RED" "$C_RESET" ;;
-        store) printf '  %s应用商店%s\n' "$C_RED" "$C_RESET" ;;
-        dev)   printf '  %s开发环境%s\n' "$C_RED" "$C_RESET" ;;
-        tool)  printf '  %s基础工具%s\n' "$C_RED" "$C_RESET" ;;
-      esac
+      printf '  %s%s%s\n' "$C_RED" "$(comp_kind_label "$kind")" "$C_RESET"
     fi
     if [ "$kind" = store ]; then desc="$name · $desc"; fi
     printf '    %-18s %s\n' "$key" "$desc"
@@ -180,7 +175,7 @@ cmd_doctor() {
       fi
       if target=$(uninstall_target "$key"); then
         removal=user
-        [[ "$target" == deb\|* ]] && removal=system
+        case "$target" in deb\|*|rpm\|*) removal=system ;; esac
       fi
       [ $first -eq 1 ] || json_parts+=","
       first=0

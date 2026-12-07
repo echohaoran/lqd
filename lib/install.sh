@@ -15,7 +15,6 @@ magpie|Magpie|agent|统一接入多家模型，并在命令行调用||magpie|0|�
 hermes-agent|Hermes Agent|agent|带记忆的个人助手，可复用任务技能||hermes|0|参阅 Hermes Agent 官方安装文档
 openclaw|OpenClaw|agent|通过聊天平台调用自托管个人助手|openclaw|openclaw|1|npm i -g openclaw
 deepseek-harness|DeepSeek Harness|agent|在本地网页或终端使用 DeepSeek 助手|@deepseek-ai/dsh|dsh|1|npm i -g @deepseek-ai/dsh
-zcode|ZCode|agent|智谱桌面开发环境，集成 AI 编程助手||zcode|0|下载 ZCode Linux AppImage
 grok|Grok Build|agent|用 Grok 在终端写代码和调试|@xai-official/grok@1.0.104|grok|1|npm i -g @xai-official/grok@1.0.104
 antigravity|Google Antigravity CLI|agent|在终端用 Google 的 AI 开发助手||agy|0|参阅 Google Antigravity CLI 安装文档
 prime-agent|Prime Agent|agent|在终端使用 Prime Intellect 的编程助手||prime-agent|0|参阅 Prime Agent 官方安装文档
@@ -23,9 +22,12 @@ qwen-code|Qwen Code|agent|用通义千问在终端编写和调试代码|@qwen-co
 kimi-code|Kimi Code|agent|用 Kimi 在终端阅读代码库和修改文件||kimi|0|参阅 Kimi Code 官方安装文档
 codebuddy-code|CodeBuddy Code|agent|腾讯的终端编程助手，可生成和修改代码|@tencent-ai/codebuddy-code|codebuddy|1|npm i -g @tencent-ai/codebuddy-code
 copilot-cli|GitHub Copilot CLI|agent|在终端向 Copilot 提问并协作改代码|@github/copilot|copilot|1|npm i -g @github/copilot
+muse-cli|Muse CLI|agent|用 Meta Muse 在终端编写代码和运行测试||muse|0|参阅 Meta Muse Code 官方安装文档
+zcode|ZCode|ide|智谱桌面开发环境，集成 AI 编程助手||zcode|0|下载 ZCode Linux AppImage
 kiro|Kiro IDE|ide|把需求拆成设计文档和开发任务||kiro|0|下载 Kiro Linux tar.gz
 qoder-cn|Qoder CN IDE|ide|面向国内用户的 AI 编程 IDE||qoder-cn-ide|0|下载 Qoder CN IDE 的 deb 包并用 APT 安装
 zed|Zed|ide|开源代码编辑器，支持 AI 辅助和多人协作||zed|0|下载 Zed Linux tar.gz
+workbuddy|WorkBuddy|office|腾讯桌面助手，可整理文件和执行办公任务||workbuddy|0|下载腾讯官方 WorkBuddy Linux 软件包
 komi-store|Komi应用商店-Github开源应用推荐|store|浏览和安装精选 GitHub 开源应用||komi-store|0|下载 Komi Store Linux AppImage
 spark-store|星火应用商店-常见国内应用推荐|store|查找和安装常见国产及 Linux 应用||spark-store|0|从 Gitee 下载星火商店并用 APT 安装
 node|Node.js LTS|dev|运行 JavaScript 和 npm 命令行工具||node|0|通过 Node.js 镜像或发行版包管理器安装
@@ -47,6 +49,18 @@ comp_exists() {
   printf '%s\n' "$LQD_COMPONENTS" | awk -F'|' -v k="$1" '$1==k{f=1} END{exit !f}'
 }
 
+comp_kind_label() {
+  case "$1" in
+    agent)  printf 'AI Agent' ;;
+    ide)    printf '编程 IDE' ;;
+    office) printf '办公助手' ;;
+    store)  printf '应用商店' ;;
+    dev)    printf '开发环境' ;;
+    tool)   printf '基础工具' ;;
+    *)      printf '%s' "$1" ;;
+  esac
+}
+
 # 查询包状态和版本，避免启动 GUI 或把残留配置识别为已安装。
 _deb_version() {
   has dpkg-query || return 1
@@ -54,10 +68,22 @@ _deb_version() {
     awk -F '\t' '$1 == "installed" { print $2; found = 1 } END { exit !found }'
 }
 
+_rpm_version() {
+  has rpm && rpm -q --qf '%{VERSION}\n' "$1" 2>/dev/null
+}
+
 comp_version() {
   local bin=$1
   case "$bin" in
     spark-store|qoder-cn-ide) _deb_version "$bin"; return ;;
+    workbuddy)
+      case "$LQD_PM" in
+        apt) _deb_version workbuddy ;;
+        dnf|yum|zypper) _rpm_version workbuddy ;;
+        *) return 1 ;;
+      esac
+      return
+      ;;
     orca-ide|komi-store|zcode|kiro|zed) return 0 ;; # 版本探测不启动桌面应用。
   esac
   has "$bin" || return 1
@@ -75,6 +101,7 @@ comp_installed() {
     node) _node_ready; return ;;
     spark-store) _deb_version spark-store >/dev/null; return ;;
     qoder-cn) _deb_version qoder-cn-ide >/dev/null; return ;;
+    workbuddy) comp_version workbuddy >/dev/null; return ;;
   esac
   bin=$(comp_field "$1" 6)
   [ -n "$bin" ] && { has "$bin" || [ -x "$HOME/.local/bin/$bin" ]; }
@@ -358,7 +385,23 @@ _install_zed() {
     "${mirror:+${mirror%/}/$url}" "$url"
 }
 
-_install_deb() (
+_install_muse_cli() {
+  local version=1.4.25-R9361.1 asset sha
+  # SHA-256 取自 Meta muse-stable 的对应版本清单。
+  case "$LQD_ARCH" in
+    amd64) asset=muse-x86-linux; sha=c1b728fb9732503c5e1869e3ad2f2c9bdb5b2638fb4cf398d6e2c46aa6d8f94a ;;
+    arm64) asset=muse-aarch64-linux; sha=8fe089115ef137879fca46986d55edf18d5d3ab9cfdb6441c67e9d1807b4108a ;;
+    *) err "Muse CLI 暂无适用于 $LQD_ARCH 的 Linux 产物"; return 1 ;;
+  esac
+  if [ "$LQD_LIBC" = musl ]; then
+    err "Muse CLI 的 Linux 产物需要 glibc"
+    return 1
+  fi
+  _install_binary muse-cli muse "$version" "$asset" "$sha" '' \
+    "https://lookaside.facebook.com/lookaside/muse/download/?channel=muse&version=$version&file=$asset"
+}
+
+_install_package_file() (
   local key=$1 version=$2 asset=$3 sha=$4 tmp
   shift 4
   tmp=$(mktemp -d) || return 1
@@ -368,6 +411,26 @@ _install_deb() (
     chmod 644 "$tmp/$asset" &&
     pm_install "$tmp/$asset"
 )
+
+_install_workbuddy() {
+  local version=5.11.8.45417984 build=2cb2a2cb type arch asset sha
+  case "$LQD_PM" in
+    apt) type=deb ;;
+    dnf|yum|zypper) type=rpm ;;
+    *) err "WorkBuddy 需要支持 deb 或 rpm 软件包的发行版"; return 1 ;;
+  esac
+  # 腾讯更新接口提供的校验值已与 CDN 上的四个 Linux 文件核对。
+  case "$LQD_ARCH:$type" in
+    amd64:deb) arch=x64; sha=916d1a8e08f33b0b6376d6fe99d30fe3e15ba680a03f7ebe50237ee8d7576a22 ;;
+    arm64:deb) arch=arm64; sha=1981b6665fcc1d1a356c438c54236c1d0e4559b40f5430da48da166e74113e3a ;;
+    amd64:rpm) arch=x64; sha=476eed93a1db87ce70096e8ae80e4c0189ebd8ab75a331cb07b3dccaf6e01b4b ;;
+    arm64:rpm) arch=arm64; sha=cbaaa42c0dd7c437c73607a22a73f9723615287fb0c2eb839027673c9951eae0 ;;
+    *) err "WorkBuddy 暂无适用于 $LQD_ARCH 的 Linux 产物"; return 1 ;;
+  esac
+  asset="WorkBuddy-linux-$arch-$type-$version-$build.$type"
+  _install_package_file workbuddy "$version" "$asset" "$sha" \
+    "https://download.codebuddy.cn/workbuddy/saas/linux-$arch-$type/$asset"
+}
 
 _install_qoder_cn() {
   if [ "$LQD_PM" != apt ]; then
@@ -385,7 +448,7 @@ _install_qoder_cn() {
       sha=eea21c4d7555f42f27b834b99ab1833d7cfdbdd85d647799a4c2e0f06a4af743 ;;
     *) err "LQD 的 Qoder CN IDE 安装支持 Linux amd64 和 arm64"; return 1 ;;
   esac
-  _install_deb qoder-cn "$version" "$asset" "$sha" \
+  _install_package_file qoder-cn "$version" "$asset" "$sha" \
     "https://qoder-ide-cn.oss-cn-hangzhou.aliyuncs.com/qoder/release/lastest/$asset?versionId=$object"
 }
 
@@ -412,7 +475,7 @@ _install_spark_store() {
     arm64) sha=00ea0647db301721f8a46b8279a7c2eab4dc7a5099c381a18d95c8234a96acc8 ;;
     *) err "LQD 的星火应用商店安装支持 Linux amd64 和 arm64"; return 1 ;;
   esac
-  _install_deb spark-store "$version" "$asset" "$sha" \
+  _install_package_file spark-store "$version" "$asset" "$sha" \
     "https://gitee.com/spark-store-project/spark-store/releases/download/$version/$asset"
 }
 
@@ -629,6 +692,7 @@ install_one() {
     orca)   _install_orca; rc=$? ;;
     magpie) _install_magpie; rc=$? ;;
     hermes-agent) _install_hermes_agent; rc=$? ;;
+    muse-cli) _install_muse_cli; rc=$? ;;
     zcode) _install_zcode; rc=$? ;;
     antigravity) _install_antigravity; rc=$? ;;
     prime-agent) _install_prime_agent; rc=$? ;;
@@ -636,6 +700,7 @@ install_one() {
     kiro) _install_kiro; rc=$? ;;
     qoder-cn) _install_qoder_cn; rc=$? ;;
     zed) _install_zed; rc=$? ;;
+    workbuddy) _install_workbuddy; rc=$? ;;
     komi-store) _install_komi_store; rc=$? ;;
     spark-store) _install_spark_store; rc=$? ;;
     git|build-essential) _install_system_pkg "$key"; rc=$? ;;

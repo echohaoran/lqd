@@ -18,6 +18,7 @@ const $$ = (sel) => [...document.querySelectorAll(sel)];
 const KIND_LABEL = {
   agent: 'AI AGENT',
   ide: '编程 IDE',
+  office: '办公助手',
   store: '应用商店',
   dev: '开发环境',
   tool: '基础工具',
@@ -188,7 +189,7 @@ async function runComponentAction() {
   });
 
   const nodeUsesPackageManager = state.system?.packageManager === 'apk' || state.system?.libc === 'musl';
-  const systemKeys = ['python', 'git', 'docker', 'build-essential', 'spark-store', 'qoder-cn'];
+  const systemKeys = ['python', 'git', 'docker', 'build-essential', 'spark-store', 'qoder-cn', 'workbuddy'];
   if (nodeUsesPackageManager) systemKeys.push('node');
   const targets = new Set(keys);
   if (!removing && nodeUsesPackageManager && state.components.some((c) => c.needsNode && targets.has(c.key))) {

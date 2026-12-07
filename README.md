@@ -85,7 +85,7 @@ lqd uninstall magpie            # 确认后卸载 Magpie
 lqd uninstall qwen-code --yes   # 在自动化脚本中确认卸载
 ```
 
-LQD 支持卸载用户目录内可校验的单文件应用、Kiro 和 Zed、`~/.local` 下的 npm 组件，以及通过 deb 安装的 Qoder CN 和星火。卸载保留用户配置、项目文件和共享依赖。LQD 会检查二进制文件的校验和，自更新或替换过的二进制需要按原安装方式移除。
+LQD 支持卸载用户目录内可校验的单文件应用、Kiro 和 Zed、`~/.local` 下的 npm 组件，以及通过包管理器安装的 Qoder CN、星火和 WorkBuddy。卸载保留用户配置、项目文件和共享依赖。LQD 会检查二进制文件的校验和，自更新或替换过的二进制需要按原安装方式移除。
 
 Hermes Agent、Prime Agent、开发环境和基础工具由上游安装器或系统包管理器管理。先前版本安装的 Antigravity 或 Kimi Code 单文件若缺少校验记录，也需按原安装方式移除。
 
@@ -104,7 +104,6 @@ Hermes Agent、Prime Agent、开发环境和基础工具由上游安装器或系
 | `hermes-agent` | Hermes Agent，运行 `hermes` | 带记忆的个人助手，可复用任务技能 | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) |
 | `openclaw` | OpenClaw CLI，运行 `openclaw onboard` 配置 | 通过聊天平台调用自托管个人助手 | [openclaw/openclaw](https://github.com/openclaw/openclaw) |
 | `deepseek-harness` | DeepSeek Harness，运行 `dsh web` 打开本地界面 | 在本地网页或终端使用 DeepSeek 助手 | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) |
-| `zcode` | 智谱 ZCode 桌面版，运行 `zcode` | 智谱桌面开发环境，集成 AI 编程助手 | [ZCode 官方下载](https://zcode.z.ai/cn/docs/install) |
 | `grok` | Grok Build CLI，运行 `grok` | 用 Grok 在终端写代码和调试 | [xai-org/grok-build](https://github.com/xai-org/grok-build) |
 | `antigravity` | Google Antigravity CLI，运行 `agy` | 在终端用 Google 的 AI 开发助手 | [Google Antigravity CLI](https://antigravity.google/docs/cli/getting-started) |
 | `prime-agent` | Prime Intellect 终端编码 Agent，运行 `prime-agent` | 在终端使用 Prime Intellect 的编程助手 | [PrimeIntellect-ai/prime-agent](https://github.com/PrimeIntellect-ai/prime-agent) |
@@ -112,6 +111,7 @@ Hermes Agent、Prime Agent、开发环境和基础工具由上游安装器或系
 | `kimi-code` | 月之暗面 Kimi Code，运行 `kimi` | 用 Kimi 在终端阅读代码库和修改文件 | [Kimi Code](https://code.kimi.com/) |
 | `codebuddy-code` | 腾讯 CodeBuddy 终端版，运行 `codebuddy` | 腾讯的终端编程助手，可生成和修改代码 | [CodeBuddy](https://www.codebuddy.cn/) |
 | `copilot-cli` | GitHub Copilot CLI，运行 `copilot` | 在终端向 Copilot 提问并协作改代码 | [github/copilot-cli](https://github.com/github/copilot-cli) |
+| `muse-cli` | Meta Muse Code，运行 `muse` | 用 Meta Muse 在终端编写代码和运行测试 | [Meta Muse Code](https://dev.meta.ai/docs/muse-code) |
 
 LQD 会为 npm 分发的 Agent 准备兼容的 Node.js 和 npm。OpenClaw 需要 Node.js 24.16–24.x 或 26.1 及以上，DeepSeek Harness 需要 Node.js 24.9 或更新版本。在 glibc Linux 上，缺少兼容版本时会从镜像安装 Node.js 24 LTS。
 
@@ -121,9 +121,16 @@ Hermes Agent 安装完成后运行 `hermes setup` 配置模型。Grok 与 Antigr
 
 | 组件 | 安装内容 | 用途 | 上游项目 |
 |---|---|---|---|
+| `zcode` | 智谱 ZCode 桌面版，运行 `zcode` | 智谱桌面开发环境，集成 AI 编程助手 | [ZCode 官方下载](https://zcode.z.ai/cn/docs/install) |
 | `kiro` | Kiro IDE，glibc Linux amd64 / arm64，安装到用户目录后运行 `kiro` | 把需求拆成设计文档和开发任务 | [Kiro](https://kiro.dev/downloads/) |
 | `qoder-cn` | Qoder CN IDE，APT 系统 amd64 / arm64，从桌面应用菜单启动 | 面向国内用户的 AI 编程 IDE | [Qoder 国内版](https://qoder.cn/download) |
 | `zed` | Zed 编辑器，glibc Linux amd64 / arm64，安装到用户目录后运行 `zed` | 开源代码编辑器，支持 AI 辅助和多人协作 | [Zed Linux](https://zed.dev/docs/linux) |
+
+### 🗂️ 办公助手
+
+| 组件 | 安装内容 | 用途 | 上游项目 |
+|---|---|---|---|
+| `workbuddy` | 腾讯 WorkBuddy 桌面版，支持 amd64 和 arm64 | 腾讯桌面助手，可整理文件和执行办公任务 | [WorkBuddy](https://www.workbuddy.cn/) |
 
 ### 🛍️ 应用商店
 
@@ -150,6 +157,7 @@ Hermes Agent 安装完成后运行 `hermes setup` 配置模型。Grok 与 Antigr
 - Qwen Code、CodeBuddy Code 和 GitHub Copilot CLI 使用 npmmirror。Kimi Code 在 glibc Linux 上从 Kimi 国内分发站下载官方归档，Alpine 上使用 npmmirror。
 - Prime Agent、uv 和 Zed 优先走 GitHub 下载镜像。安装 Prime Agent 时，Python 运行时通过同一镜像获取，Python 包默认走阿里云 PyPI 镜像。可分别用 `UV_PYTHON_INSTALL_MIRROR` 和 `UV_DEFAULT_INDEX` 覆盖。
 - Qoder CN IDE 使用阿里云 OSS 的固定对象版本，依赖由当前 APT 源提供。Kiro IDE 优先使用预置包或自建镜像，其余下载走 AWS 官方 CDN。
+- WorkBuddy 从腾讯中国站 CDN 下载校验过的 deb 或 rpm，并用 APT、DNF、YUM 或 Zypper 安装。Muse CLI 使用 Meta 官方 glibc Linux 产物。若 Meta 的下载站访问受限，可用 `LQD_RELEASE_DIR` 或 `LQD_RELEASE_BASE_URL` 指定自己的镜像，路径为 `muse-cli/1.4.25-R9361.1/muse-{x86,aarch64}-linux`，文件仍需通过官方清单的 SHA-256 校验。
 - Hermes Agent 使用经过 SHA-256 校验的官方安装脚本，并优先使用包含同一上游版本提交的中文社区 CNB 镜像。可以用 `HERMES_REPO_URL` 指定 Git 镜像。上游安装过程还会下载运行时依赖，浏览器与桌面操作组件在 LQD 安装时跳过。
 - ZCode 从官方 CDN 下载。Antigravity CLI 从 Google 官方分发地址下载，支持 amd64、arm64 的 glibc 和 musl 产物。两者都优先使用预置文件或自建镜像，并校验 SHA-256。Google 下载地址在部分网络下可能访问失败，可把对应产物放在下述镜像目录中。
 - Rust 工具链默认使用中科大镜像，Go 安装包优先从阿里云镜像下载。Docker 使用上游安装器，软件包与仓库走阿里云。可用 `LQD_DOCKER_INSTALLER` 指定自备的安装器路径或 HTTPS URL。
@@ -251,7 +259,7 @@ npm、Node.js、Rust 和 Go 的镜像可分别通过 `LQD_NPM_REGISTRY`、`LQD_N
 
 ### 终端工作区 · 键盘和鼠标
 
-顶部有安装、卸载、换源、检测、体检、清单和帮助七个页签。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`7` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空，`p` 预览。换源页按 `t` 测所选镜像，`p` 预览操作，回车执行。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
+顶部有安装、卸载、换源、检测、体检、清单和帮助七个页签。安装、卸载和清单按 AI Agent、编程 IDE、办公助手、应用商店、开发环境和基础工具分组。可点击页签和列表并滚轮翻页，也可用 `Tab`、`Shift+Tab` 或 `1`–`7` 切页，方向键移动，`Home` / `End` 跳到首尾，`Page Up` / `Page Down` 翻页。安装和卸载用空格勾选，`a` 全选或清空，`p` 预览。换源页按 `t` 测所选镜像，`p` 预览操作，回车执行。`u` 快速切换安装和卸载，`m` 打开换源，`q` 退出。
 
 ![LQD 早期终端选单中的组件勾选演示](./docs/screenshots/terminal-tui.gif)
 

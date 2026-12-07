@@ -7,6 +7,10 @@ TUI_TAB=0
 TUI_CURSOR=0
 TUI_FIRST=0
 TUI_ROWS=()
+# 分类标题占屏幕行，光标和勾选仍然按组件索引计算。
+TUI_ITEM_LINES=()
+TUI_LINE_ITEMS=()
+TUI_LINE_GROUPS=()
 TUI_TAB_ENDS=()
 TUI_REDRAW=1
 
@@ -72,8 +76,11 @@ _tui_read() {
 }
 
 _tui_load() {
-  local key name kind desc status
+  local key name kind desc status last_kind='' line=0
   TUI_ROWS=()
+  TUI_ITEM_LINES=()
+  TUI_LINE_ITEMS=()
+  TUI_LINE_GROUPS=()
   case "${TUI_MODES[TUI_TAB]}" in
     install|uninstall|list)
       while IFS='|' read -r key name kind desc _; do
@@ -83,7 +90,15 @@ _tui_load() {
           uninstall) uninstall_target "$key" >/dev/null || continue ;;
           *) if comp_installed "$key"; then status=已安装; fi ;;
         esac
+        if [ "$kind" != "$last_kind" ]; then
+          TUI_LINE_GROUPS[line]=$kind
+          line=$((line + 1))
+          last_kind=$kind
+        fi
+        TUI_ITEM_LINES+=("$line")
+        TUI_LINE_ITEMS[line]=${#TUI_ROWS[@]}
         TUI_ROWS+=("$key|$name|$kind|$desc|$status")
+        line=$((line + 1))
       done <<< "$LQD_COMPONENTS"
       ;;
     mirror)
@@ -124,20 +139,11 @@ _tui_toggle() {
   fi
 }
 
-_tui_kind() {
-  case "$1" in
-    agent) printf 'Agent' ;;
-    ide)   printf '编程 IDE' ;;
-    store) printf '应用商店' ;;
-    dev)   printf '开发环境' ;;
-    tool)  printf '基础工具' ;;
-    *)     printf '%s' "$1" ;;
-  esac
-}
-
 _tui_draw() {
-  local row='' col='' i key name kind desc status marker y label title
+  local row='' col='' i key name kind desc status marker y label title line
   local border shortcuts mode=${TUI_MODES[TUI_TAB]} count=${#TUI_ROWS[@]}
+  local cursor_line=${TUI_ITEM_LINES[TUI_CURSOR]:-$TUI_CURSOR} lines=$count
+  if [ "$count" -gt 0 ]; then lines=$((${TUI_ITEM_LINES[count-1]:-$((count - 1))} + 1)); fi
   local reverse=$'\033[7m' normal=$'\033[0m'
   read -r row col <<< "$(stty size 2>/dev/null)"
   TUI_HEIGHT=${row:-24} TUI_WIDTH=${col:-80}
@@ -150,12 +156,12 @@ _tui_draw() {
     return
   fi
 
-  if [ "$TUI_CURSOR" -lt "$TUI_FIRST" ]; then TUI_FIRST=$TUI_CURSOR; fi
-  if [ "$TUI_CURSOR" -ge $((TUI_FIRST + TUI_VISIBLE)) ]; then
-    TUI_FIRST=$((TUI_CURSOR - TUI_VISIBLE + 1))
+  if [ "$cursor_line" -lt "$TUI_FIRST" ]; then TUI_FIRST=$cursor_line; fi
+  if [ "$cursor_line" -ge $((TUI_FIRST + TUI_VISIBLE)) ]; then
+    TUI_FIRST=$((cursor_line - TUI_VISIBLE + 1))
   fi
-  if [ "$TUI_FIRST" -gt "$((count - TUI_VISIBLE))" ]; then
-    TUI_FIRST=$((count > TUI_VISIBLE ? count - TUI_VISIBLE : 0))
+  if [ "$TUI_FIRST" -gt "$((lines - TUI_VISIBLE))" ]; then
+    TUI_FIRST=$((lines > TUI_VISIBLE ? lines - TUI_VISIBLE : 0))
   fi
   printf -v border '%*s' "$TUI_WIDTH" ''
   border=${border// /─}
@@ -169,9 +175,21 @@ _tui_draw() {
     if [ "$i" -eq "$TUI_TAB" ]; then printf '%s%s%s' "$reverse" "$label" "$normal"; else printf '%s' "$label"; fi
     TUI_TAB_ENDS+=($(((i + 1) * col)))
   done
-  printf '\n%s\n' "$C_DIM$border$C_RESET"
+  if [ "$TUI_FIRST" -gt 0 ] && [ -n "${TUI_LINE_ITEMS[TUI_FIRST]:-}" ]; then
+    i=${TUI_LINE_ITEMS[TUI_FIRST]}
+    IFS='|' read -r _ _ kind _ <<< "${TUI_ROWS[i]}"
+    printf '\n%s  %s  %s%s\n' "$C_DIM$C_RED" "$(comp_kind_label "$kind")" "$border" "$C_RESET"
+  else
+    printf '\n%s\n' "$C_DIM$border$C_RESET"
+  fi
   if [ "$count" -eq 0 ]; then printf '  当前没有可卸载的组件'; fi
-  for ((i = TUI_FIRST, y = 5; i < count && y < TUI_HEIGHT - 4; i++, y++)); do
+  for ((line = TUI_FIRST, y = 5; line < lines && y < TUI_HEIGHT - 4; line++, y++)); do
+    printf '\033[%d;1H' "$y"
+    if [ -n "${TUI_LINE_GROUPS[line]:-}" ]; then
+      printf '  %s%s%s' "$C_RED$C_BOLD" "$(comp_kind_label "${TUI_LINE_GROUPS[line]}")" "$C_RESET"
+      continue
+    fi
+    i=${TUI_LINE_ITEMS[line]:-$line}
     IFS='|' read -r key name kind desc status <<< "${TUI_ROWS[i]}"
     marker='   '
     case "$mode" in
@@ -185,7 +203,6 @@ _tui_draw() {
       install|uninstall|list) title="$name · $desc" ;;
       *) printf -v title '%-18s %s' "$key" "$name" ;;
     esac
-    printf '\033[%d;1H' "$y"
     if [ "$i" -eq "$TUI_CURSOR" ]; then
       printf '%s ▸ %s %s%s' "$reverse" "$marker" "$title" "$normal"
     else
@@ -197,7 +214,7 @@ _tui_draw() {
   if [ "$count" -gt 0 ]; then
     IFS='|' read -r key name kind desc status <<< "${TUI_ROWS[TUI_CURSOR]}"
     case "$mode" in install|uninstall|list) status="$key${status:+ · $status}" ;; esac
-    printf '\033[%d;1H  %s%s %s%s' "$((TUI_HEIGHT - 3))" "$C_BOLD" "$(_tui_kind "$kind")" "${status:+· $status}" "$C_RESET"
+    printf '\033[%d;1H  %s%s %s%s' "$((TUI_HEIGHT - 3))" "$C_BOLD" "$(comp_kind_label "$kind")" "${status:+· $status}" "$C_RESET"
     printf '\033[%d;1H  %s' "$((TUI_HEIGHT - 2))" "$desc"
   fi
   case "$mode" in
@@ -220,14 +237,16 @@ _tui_draw() {
 }
 
 _tui_click() {
-  local i row=$TUI_MOUSE_Y
+  local i line row=$TUI_MOUSE_Y
   if [ "$TUI_VISIBLE" -lt 1 ] || [ "$TUI_WIDTH" -lt 28 ]; then return 0; fi
   if [ "$row" -eq 3 ]; then
     for i in "${!TUI_TAB_ENDS[@]}"; do
       if [ "$TUI_MOUSE_X" -le "${TUI_TAB_ENDS[i]}" ]; then _tui_switch "$i"; break; fi
     done
   elif [ "$row" -ge 5 ] && [ "$row" -lt "$((TUI_HEIGHT - 4))" ]; then
-    i=$((TUI_FIRST + row - 5))
+    line=$((TUI_FIRST + row - 5))
+    [ -z "${TUI_LINE_GROUPS[line]:-}" ] || return 0
+    i=${TUI_LINE_ITEMS[line]:-$line}
     if [ "$i" -lt "${#TUI_ROWS[@]}" ]; then
       TUI_CURSOR=$i
       case "${TUI_MODES[TUI_TAB]}" in install|uninstall) TUI_EVENT=space ;; esac
