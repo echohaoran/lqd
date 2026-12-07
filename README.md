@@ -5,7 +5,7 @@
 <h1 align="center">LQD · Linux Quick Deployment</h1>
 
 <p align="center">
-  <strong>在 Linux 上快速安装 AI Agent、应用商店和开发工具</strong>
+  <strong>Linux安装后你需要的的第一个 <code>软件/脚本</code></strong>
 </p>
 
 <p align="center">
