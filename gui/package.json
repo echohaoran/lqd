@@ -1,0 +1,46 @@
+{
+  "name": "lqd-gui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LQD GUI — Linux Quick Deployment",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage --x64 --publish never"
+  },
+  "author": "Echo",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "top.echohaoran.lqd",
+    "productName": "LQD",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "build/lqd",
+        "to": "lqd"
+      }
+    ],
+    "linux": {
+      "target": ["AppImage"],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "synopsis": "Linux Quick Deployment",
+      "description": "一键安装 AI Agent CLI 与开发环境"
+    },
+    "appImage": {
+      "artifactName": "LQD-${version}-${arch}.AppImage"
+    }
+  }
+}

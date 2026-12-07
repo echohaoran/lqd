@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<title>LQD · Linux Quick Deployment</title>
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div class="titlebar">
+    <div class="brand">
+      <span class="dot"></span>
+      <strong>LQD</strong>
+      <span class="sub">Linux Quick Deployment</span>
+    </div>
+    <div class="sysinfo" id="sysinfo">正在检测系统…</div>
+  </div>
+
+  <main>
+    <aside class="side">
+      <div class="side-head">
+        <h2>组件</h2>
+        <div class="side-actions">
+          <button class="ghost" id="selectAll">全选</button>
+          <button class="ghost" id="clearAll">清空</button>
+        </div>
+      </div>
+      <div id="components" class="components"></div>
+
+      <div class="side-foot">
+        <button class="primary" id="installBtn" disabled>开始安装</button>
+        <p class="hint" id="hint">选择要安装的组件</p>
+      </div>
+    </aside>
+
+    <section class="main">
+      <nav class="tabs">
+        <button class="tab active" data-tab="install">安装</button>
+        <button class="tab" data-tab="mirror">换源</button>
+        <button class="tab" data-tab="doctor">体检</button>
+      </nav>
+
+      <div class="panel active" id="panel-install">
+        <div class="log" id="log">
+          <p class="placeholder">安装日志会显示在这里。</p>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-mirror">
+        <h3>包管理器镜像源</h3>
+        <p class="desc">把系统的包管理器切到更快的镜像。改动前自动备份，验证失败会回滚。</p>
+        <div class="mirror-grid" id="mirrorGrid"></div>
+        <div class="row">
+          <button class="ghost" id="probeBtn">自动测速</button>
+          <button class="primary" id="applyMirrorBtn" disabled>应用所选镜像</button>
+        </div>
+        <div class="log small" id="mirrorLog"></div>
+      </div>
+
+      <div class="panel" id="panel-doctor">
+        <h3>环境体检</h3>
+        <p class="desc">检查系统适配情况与已安装组件。</p>
+        <button class="ghost" id="doctorBtn">重新体检</button>
+        <div id="doctorOut" class="doctor"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

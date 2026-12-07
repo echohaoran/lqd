@@ -1,0 +1,165 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: 测试
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: true
+      - name: 格式检查
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "以下文件未格式化："
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: go vet
+        run: go vet ./...
+      - name: 单元测试
+        run: go test -race -coverprofile=coverage.out ./...
+      - name: 覆盖率
+        run: go tool cover -func=coverage.out | tail -1
+
+  build-cli:
+    name: 构建 CLI（${{ matrix.arch }}）
+    runs-on: ubuntu-24.04
+    needs: test
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            goarch: amd64
+          - arch: arm64
+            goarch: arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: true
+      - name: 编译
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            VERSION="dev-${GITHUB_SHA::7}"
+          fi
+          go build -trimpath \
+            -ldflags "-s -w -X github.com/echohaoran/lqd/internal/cli.Version=${VERSION}" \
+            -o "dist/lqd-linux-${{ matrix.arch }}" ./cmd/lqd
+      - name: 校验产物
+        run: |
+          file "dist/lqd-linux-${{ matrix.arch }}"
+          chmod +x "dist/lqd-linux-${{ matrix.arch }}"
+          ./dist/lqd-linux-${{ matrix.arch }} version
+      - name: 生成校验和
+        run: |
+          cd dist
+          sha256sum "lqd-linux-${{ matrix.arch }}" > "lqd-linux-${{ matrix.arch }}.sha256"
+          cat "lqd-linux-${{ matrix.arch }}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lqd-linux-${{ matrix.arch }}
+          path: dist/lqd-linux-${{ matrix.arch }}*
+          if-no-files-found: error
+
+  build-gui:
+    name: 构建 GUI AppImage（${{ matrix.arch }}）
+    runs-on: ubuntu-24.04
+    needs: build-cli
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            artifact: lqd-linux-amd64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 取回 CLI 产物
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: cli-dist
+      - name: 准备 GUI 目录
+        run: |
+          mkdir -p gui/build
+          cp "cli-dist/lqd-linux-${{ matrix.arch }}" gui/build/lqd
+          chmod +x gui/build/lqd
+          ./gui/build/lqd version
+      - name: 安装依赖
+        working-directory: gui
+        env:
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+        run: npm install --no-audit --no-fund
+      - name: 打包 AppImage
+        working-directory: gui
+        env:
+          ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
+        run: npx electron-builder --linux AppImage --x64 --publish never
+      - name: 校验产物
+        run: |
+          ls -lh gui/dist/*.AppImage
+          chmod +x gui/dist/*.AppImage
+          # AppImage 需要 FUSE；用 --appimage-extract 验证内容完整性
+          APPIMAGE=$(ls gui/dist/*.AppImage | head -1)
+          "$APPIMAGE" --appimage-extract >/dev/null 2>&1 || true
+          test -f squashfs-root/lqd || { echo "AppImage 内缺少 lqd 二进制"; exit 1; }
+          ./squashfs-root/lqd version
+          rm -rf squashfs-root
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lqd-gui-appimage-${{ matrix.arch }}
+          path: gui/dist/*.AppImage
+          if-no-files-found: error
+
+  release:
+    name: 发布
+    runs-on: ubuntu-24.04
+    needs: [build-cli, build-gui]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: 汇总产物
+        run: |
+          mkdir -p release
+          find artifacts -type f \( -name 'lqd-linux-*' -o -name '*.AppImage' \) -exec cp {} release/ \;
+          ls -lh release/
+      - name: 创建 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+          body: |
+            ## 安装
+
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/scripts/install.sh | bash
+            ```
+
+            或直接下载：
+            - `lqd-linux-amd64` / `lqd-linux-arm64`：命令行与 TUI
+            - `*.AppImage`：图形界面，`chmod +x` 后双击即可
