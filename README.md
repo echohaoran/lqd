@@ -1,6 +1,23 @@
-# LQD · Linux Quick Deployment
+<p align="center">
+  <img src="./gui/build/icon.png" width="96" height="96" alt="LQD 终端图标">
+</p>
 
-在 Linux 上快速安装 AI Agent、应用商店、开发环境和基础工具。支持命令行、终端选单和 Electron 图形界面。
+<h1 align="center">LQD · Linux Quick Deployment</h1>
+
+<p align="center">
+  <strong>在 Linux 上快速安装 AI Agent、应用商店和开发工具</strong>
+</p>
+
+<p align="center">
+  🪞 国内镜像优先 &nbsp;·&nbsp; 🖥️ 命令行 / 终端选单 / 图形界面
+</p>
+
+<p align="center">
+  <a href="#快速安装">🚀 快速安装</a> &nbsp;·&nbsp;
+  <a href="#组件与上游友链">📦 组件与友链</a> &nbsp;·&nbsp;
+  <a href="#检测与换源">⚡ 检测与换源</a> &nbsp;·&nbsp;
+  <a href="#开发与构建">🛠️ 开发与构建</a>
+</p>
 
 本仓库只提供镜像快速安装、环境检测和换源脚本。第三方程序的版权、License、使用条款及后续更新以原项目为准。LQD 自身的脚本与界面代码采用 [MIT License](./LICENSE)。
 
@@ -9,10 +26,10 @@
 从当前托管平台获取仓库并进入目录。直接运行已有脚本即可使用，也可以安装到 PATH 中。
 
 ```bash
-./lqd install orca magpie        # 安装 Orca 桌面版和 Magpie CLI
-./lqd install komi-store spark-store  # 安装 Komi 与星火应用商店
-./lqd install opencode codex     # 安装 npm 分发的 Agent CLI
-bash ./scripts/install.sh        # 将 LQD 装到 ~/.local/bin
+./lqd install orca magpie            # 安装 Orca 桌面版和 Magpie CLI
+./lqd install komi-store spark-store # 安装 Komi 与星火应用商店
+./lqd install opencode codex         # 安装 npm 分发的 Agent CLI
+bash ./scripts/install.sh            # 将 LQD 装到 ~/.local/bin
 ```
 
 Orca 的启动命令是 `orca-ide`，Magpie 的启动命令是 `magpie`。若终端找不到命令，可将用户目录加入 PATH。
@@ -48,6 +65,8 @@ LQD_DOWNLOAD_BASE_URL=https://mirror.example.com/lqd/v0.1.0 bash ./scripts/insta
 
 ## 组件与上游友链
 
+### 🤖 AI Agent
+
 | 组件 | 安装内容 | 上游项目 |
 |---|---|---|
 | `opencode` | OpenCode CLI | [anomalyco/opencode](https://github.com/anomalyco/opencode) |
@@ -56,10 +75,22 @@ LQD_DOWNLOAD_BASE_URL=https://mirror.example.com/lqd/v0.1.0 bash ./scripts/insta
 | `claude` | Claude Code CLI | [anthropics/claude-code](https://github.com/anthropics/claude-code) |
 | `orca` | Orca Linux AppImage | [stablyai/orca](https://github.com/stablyai/orca) |
 | `magpie` | Magpie Linux CLI | [yetone/magpie](https://github.com/yetone/magpie) · [发布仓库](https://github.com/yetone/magpie-releases) |
+
+四个 npm Agent CLI 会自动准备兼容的 Node.js 和 npm。
+
+### 🛍️ 应用商店
+
+| 组件 | 安装内容 | 上游项目 |
+|---|---|---|
 | `komi-store` | Komi应用商店-Github开源应用推荐 | [komi-store/komi-store](https://github.com/komi-store/komi-store) |
 | `spark-store` | 星火应用商店-常见国内应用推荐 | [spark-store-project/spark-store](https://github.com/spark-store-project/spark-store) · [Gitee 发布](https://gitee.com/spark-store-project/spark-store/releases) |
 
-开发组件包括 `node`、`python`、`rust`、`go`、`git`、`docker` 和 `build-essential`。四个 npm Agent CLI 会自动准备兼容的 Node.js 和 npm。
+### 🧰 开发环境与基础工具
+
+| 组件 | 安装内容 |
+|---|---|
+| `node`、`python`、`rust`、`go` | Node.js、Python、Rust 和 Go |
+| `git`、`docker`、`build-essential` | Git、Docker 和基础编译工具 |
 
 ### 下载来源
 
