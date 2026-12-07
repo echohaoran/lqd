@@ -59,11 +59,9 @@ function renderSystem() {
 
 // 用 doctor 拿到已装状态与版本。
 async function refreshInstalled() {
-  const res = await window.lqd.run(['doctor']);
-  const result = (res.events || []).find((e) => e.type === 'result' && e.id === 'doctor');
-  if (!result) return;
-  const rows = result.data.components || [];
-  const map = new Map(rows.map((r) => [r.key, r]));
+  const data = await window.lqd.doctor();
+  if (!data || !data.components) return;
+  const map = new Map(data.components.map((r) => [r.key, r]));
   state.components = state.components.map((c) => ({
     ...c,
     installed: map.get(c.key)?.installed ?? false,
@@ -158,7 +156,12 @@ async function doInstall() {
   renderComponents();
   $('#log').textContent = '';
 
+  // 累计每个组件的最终状态
+  const steps = new Map();
   const off = window.lqd.onEvent((ev) => {
+    if (ev.type === 'step' && ev.status) {
+      steps.set(ev.message, ev.status);
+    }
     if (ev.message) appendLog('#log', ev.message, classify(ev));
   });
 
@@ -171,20 +174,13 @@ async function doInstall() {
   const res = await runner(['install', ...keys]);
   off();
 
-  const result = (res.events || []).find((e) => e.type === 'result' && e.id === 'install');
-  if (result) {
-    const rows = result.data.results || [];
-    const failed = rows.filter((r) => r.status === 'failed');
-    const okCount = rows.filter((r) => r.status === 'installed').length;
-    appendLog('#log', '', '');
-    appendLog('#log', `完成：新装 ${okCount} 个，失败 ${failed.length} 个（用时 ${result.data.duration}）`,
-      failed.length ? 'line-err' : 'line-ok');
-    for (const f of failed) {
-      appendLog('#log', `  ✗ ${f.name}：${f.error}`, 'line-err');
-      if (f.manual) appendLog('#log', `    手动命令：${f.manual}`, '');
-    }
-  }
   if (res.stderr) appendLog('#log', res.stderr.trim(), 'line-warn');
+  appendLog('#log', '', '');
+  if (res.code === 0) {
+    appendLog('#log', '全部安装完成', 'line-ok');
+  } else {
+    appendLog('#log', `安装结束，有组件未成功（退出码 ${res.code}）`, 'line-err');
+  }
 
   state.busy = false;
   state.selected.clear();
@@ -236,21 +232,20 @@ async function applyMirror() {
 async function runDoctor() {
   const out = $('#doctorOut');
   out.textContent = '';
-  const res = await window.lqd.run(['doctor']);
-  const result = (res.events || []).find((e) => e.type === 'result' && e.id === 'doctor');
-  if (!result) { out.appendChild(el('p', 'desc', '体检失败')); return; }
-  const s = result.data.system;
+  const data = await window.lqd.doctor();
+  if (!data) { out.appendChild(el('p', 'desc', '体检失败')); return; }
+  const s = data.system || {};
   const head = el('div', 'doc-row');
-  head.appendChild(el('span', '', `系统：${s.osRelease || s.id}`));
-  head.appendChild(el('span', 'yes', `${s.family} / ${s.packageManager}`));
+  head.appendChild(el('span', '', `系统：${s.osRelease || s.id || '未知'}`));
+  head.appendChild(el('span', 'yes', `${s.family || '?'} / ${s.packageManager || '无包管理器'}`));
   out.appendChild(head);
 
   const arch = el('div', 'doc-row');
-  arch.appendChild(el('span', '', `架构：${s.arch}   内核：${s.kernel}`));
+  arch.appendChild(el('span', '', `架构：${s.arch}   libc：${s.libc || '未知'}`));
   arch.appendChild(el('span', s.hasSystemd ? 'yes' : 'no', s.hasSystemd ? 'systemd' : '无 systemd'));
   out.appendChild(arch);
 
-  for (const c of result.data.components || []) {
+  for (const c of data.components || []) {
     const row = el('div', 'doc-row');
     row.appendChild(el('span', '', c.name));
     row.appendChild(el('span', c.installed ? 'yes' : 'no',
@@ -276,16 +271,28 @@ function bind() {
   $('#probeBtn').addEventListener('click', async () => {
     $('#probeBtn').disabled = true;
     $('#probeBtn').textContent = '测速中…';
-    const res = await window.lqd.run(['mirror', '--auto', '--dry-run']);
-    const plan = (res.events || []).find((e) => e.type === 'result' && e.id === 'mirror-plan');
-    if (plan && plan.data.provider) {
-      state.mirror = plan.data.provider.key;
-      renderMirrors();
-      const card = $(`.mirror[data-key="${state.mirror}"]`);
-      if (card) card.classList.add('selected');
-      const lat = card && card.querySelector('.mlat');
-      if (lat) lat.textContent = '最快';
-      $('#applyMirrorBtn').disabled = false;
+    // 直接跑 auto 换源的演练，从日志里取最快镜像
+    let best = null;
+    const off = window.lqd.onEvent((ev) => {
+      const m = /最快镜像：(.+?)（(\d+)ms）/.exec(ev.message || '');
+      if (m) best = { name: m[1], ms: m[2] };
+    });
+    await window.lqd.run(['mirror', '--auto', '--dry-run']);
+    off();
+    if (best) {
+      // 按名称反查 key
+      const hit = MIRRORS.find((x) => best.name.includes(x.name));
+      if (hit) {
+        state.mirror = hit.key;
+        renderMirrors();
+        const card = $(`.mirror[data-key="${hit.key}"]`);
+        if (card) {
+          card.classList.add('selected');
+          const lat = card.querySelector('.mlat');
+          if (lat) lat.textContent = `${best.ms}ms · 最快`;
+        }
+        $('#applyMirrorBtn').disabled = false;
+      }
     }
     $('#probeBtn').disabled = false;
     $('#probeBtn').textContent = '自动测速';

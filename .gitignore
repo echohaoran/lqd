@@ -1,13 +1,8 @@
 # 构建产物
-/lqd
 /dist/
 /gui/dist/
 /gui/node_modules/
-/gui/build/lqd
-
-# Go
-*.test
-coverage.out
+/gui/build/lqd.sh
 
 # 编辑器
 .vscode/

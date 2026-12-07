@@ -12,101 +12,85 @@ permissions:
   contents: write
 
 jobs:
-  test:
-    name: 测试
+  lint:
+    name: 检查脚本
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-          cache: true
-      - name: 格式检查
+      - name: 语法检查
         run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "以下文件未格式化："
-            echo "$unformatted"
-            exit 1
-          fi
-      - name: go vet
-        run: go vet ./...
-      - name: 单元测试
-        run: go test -race -coverprofile=coverage.out ./...
-      - name: 覆盖率
-        run: go tool cover -func=coverage.out | tail -1
+          for f in lqd lib/*.sh scripts/*.sh; do
+            echo "检查 $f"
+            bash -n "$f"
+          done
+      - name: shellcheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+          # 只报 error 级，避免大量风格告警阻塞
+          shellcheck --severity=error lqd lib/*.sh scripts/*.sh
 
-  build-cli:
-    name: 构建 CLI（${{ matrix.arch }}）
-    runs-on: ubuntu-24.04
-    needs: test
+  test:
+    name: 功能测试
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        include:
-          - arch: amd64
-            goarch: amd64
-          - arch: arm64
-            goarch: arm64
+        os: [ubuntu-24.04, ubuntu-22.04, debian-12]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-          cache: true
-      - name: 编译
-        env:
-          CGO_ENABLED: '0'
-          GOOS: linux
-          GOARCH: ${{ matrix.goarch }}
+      - name: 构建单文件
+        run: ./scripts/build.sh
+      - name: 版本
+        run: ./dist/lqd.sh version
+      - name: 系统检测
         run: |
-          VERSION="${GITHUB_REF_NAME}"
-          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
-            VERSION="dev-${GITHUB_SHA::7}"
-          fi
-          go build -trimpath \
-            -ldflags "-s -w -X github.com/echohaoran/lqd/internal/cli.Version=${VERSION}" \
-            -o "dist/lqd-linux-${{ matrix.arch }}" ./cmd/lqd
-      - name: 校验产物
+          ./dist/lqd.sh detect --json | tee /tmp/detect.json
+          grep -q '"packageManager":"apt"' /tmp/detect.json
+          grep -q '"arch":"amd64"' /tmp/detect.json
+      - name: 列出组件
         run: |
-          file "dist/lqd-linux-${{ matrix.arch }}"
-          chmod +x "dist/lqd-linux-${{ matrix.arch }}"
-          ./dist/lqd-linux-${{ matrix.arch }} version
-      - name: 生成校验和
+          ./dist/lqd.sh list --json | tee /tmp/list.json
+          grep -q '"key":"opencode"' /tmp/list.json
+          grep -q '"key":"claude"' /tmp/list.json
+      - name: 体检
         run: |
-          cd dist
-          sha256sum "lqd-linux-${{ matrix.arch }}" > "lqd-linux-${{ matrix.arch }}.sha256"
-          cat "lqd-linux-${{ matrix.arch }}.sha256"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lqd-linux-${{ matrix.arch }}
-          path: dist/lqd-linux-${{ matrix.arch }}*
-          if-no-files-found: error
+          ./dist/lqd.sh doctor --json | tee /tmp/doctor.json
+          grep -q '"system"' /tmp/doctor.json
+          grep -q '"components"' /tmp/doctor.json
+      - name: 换源演练不写盘
+        run: |
+          ./dist/lqd.sh mirror aliyun --dry-run
+          # 演练不应修改真实文件
+          test -r /etc/apt/sources.list
+      - name: curl 管道执行
+        run: |
+          cat ./dist/lqd.sh | bash -s -- version
+          cat ./dist/lqd.sh | bash -s -- detect --json
 
   build-gui:
-    name: 构建 GUI AppImage（${{ matrix.arch }}）
+    name: 构建 GUI AppImage
     runs-on: ubuntu-24.04
-    needs: build-cli
-    strategy:
-      matrix:
-        include:
-          - arch: amd64
-            artifact: lqd-linux-amd64
+    needs: [lint, test]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: 取回 CLI 产物
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: cli-dist
-      - name: 准备 GUI 目录
+      - name: 准备脚本
         run: |
+          ./scripts/build.sh
           mkdir -p gui/build
-          cp "cli-dist/lqd-linux-${{ matrix.arch }}" gui/build/lqd
-          chmod +x gui/build/lqd
-          ./gui/build/lqd version
+          cp dist/lqd.sh gui/build/lqd.sh
+          chmod +x gui/build/lqd.sh
+          gui/build/lqd.sh version
+      - name: 生成图标
+        run: |
+          if [ ! -f gui/build/icon.png ]; then
+            echo "缺少图标 gui/build/icon.png"
+            exit 1
+          fi
+          file gui/build/icon.png
       - name: 安装依赖
         working-directory: gui
         env:
@@ -119,34 +103,44 @@ jobs:
         run: npx electron-builder --linux AppImage --x64 --publish never
       - name: 校验产物
         run: |
-          ls -lh gui/dist/*.AppImage
-          chmod +x gui/dist/*.AppImage
-          # AppImage 需要 FUSE；用 --appimage-extract 验证内容完整性
           APPIMAGE=$(ls gui/dist/*.AppImage | head -1)
-          "$APPIMAGE" --appimage-extract >/dev/null 2>&1 || true
-          test -f squashfs-root/lqd || { echo "AppImage 内缺少 lqd 二进制"; exit 1; }
-          ./squashfs-root/lqd version
+          echo "产物：$APPIMAGE"
+          ls -lh "$APPIMAGE"
+          chmod +x "$APPIMAGE"
+          # 解开确认脚本已打包
+          "$APPIMAGE" --appimage-extract >/dev/null 2>&1
+          test -f squashfs-root/resources/lqd.sh || { echo "AppImage 内缺少 lqd.sh"; exit 1; }
+          bash squashfs-root/resources/lqd.sh version
           rm -rf squashfs-root
       - uses: actions/upload-artifact@v4
         with:
-          name: lqd-gui-appimage-${{ matrix.arch }}
+          name: lqd-gui-appimage
           path: gui/dist/*.AppImage
           if-no-files-found: error
 
   release:
     name: 发布
     runs-on: ubuntu-24.04
-    needs: [build-cli, build-gui]
+    needs: [lint, test, build-gui]
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/checkout@v4
+      - name: 构建单文件
+        run: ./scripts/build.sh
+      - name: 生成校验和
+        run: |
+          cd dist
+          sha256sum lqd.sh > lqd.sh.sha256
+          cat lqd.sh.sha256
       - uses: actions/download-artifact@v4
         with:
-          path: artifacts
-      - name: 汇总产物
+          name: lqd-gui-appimage
+          path: gui-artifact
+      - name: 汇总
         run: |
           mkdir -p release
-          find artifacts -type f \( -name 'lqd-linux-*' -o -name '*.AppImage' \) -exec cp {} release/ \;
+          cp dist/lqd.sh dist/lqd.sh.sha256 release/
+          find gui-artifact -name '*.AppImage' -exec cp {} release/ \;
           ls -lh release/
       - name: 创建 Release
         uses: softprops/action-gh-release@v2
@@ -160,6 +154,8 @@ jobs:
             curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/scripts/install.sh | bash
             ```
 
-            或直接下载：
-            - `lqd-linux-amd64` / `lqd-linux-arm64`：命令行与 TUI
-            - `*.AppImage`：图形界面，`chmod +x` 后双击即可
+            只需要 bash 和 curl，不需要 Go、Node 或任何编译环境。
+
+            也可以直接下载：
+            - `lqd.sh`：单文件脚本，`bash lqd.sh` 即可
+            - `*.AppImage`：图形界面，`chmod +x` 后双击

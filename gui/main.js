@@ -1,27 +1,26 @@
 // LQD GUI 主进程。
 //
-// 界面只做展示与调用，所有系统操作都交给随包的 lqd 二进制，
+// 界面只做展示与调用，所有系统操作都交给随包的 lqd 脚本，
 // 通过 --json 输出 NDJSON，逐行解析后推给渲染进程。
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 
-// 二进制位置：打包后在 resources/lqd，开发时在 gui/build/lqd 或项目根。
+// lqd 脚本位置：打包后在 resources/lqd.sh，开发时在 gui/build/lqd.sh 或项目根。
 function lqdPath() {
   const candidates = [
-    path.join(process.resourcesPath || '', 'lqd'),
-    path.join(__dirname, 'build', 'lqd'),
+    path.join(process.resourcesPath || '', 'lqd.sh'),
+    path.join(__dirname, 'build', 'lqd.sh'),
+    path.join(__dirname, '..', 'dist', 'lqd.sh'),
     path.join(__dirname, '..', 'lqd'),
-    path.join(__dirname, 'lqd'),
   ];
   for (const p of candidates) {
     try {
-      fs.accessSync(p, fs.constants.X_OK);
+      fs.accessSync(p, fs.constants.R_OK);
       return p;
     } catch { /* 继续找 */ }
   }
-  // 最后退回 PATH
   return 'lqd';
 }
 
@@ -55,60 +54,27 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
-// 运行 lqd 命令，流式回传事件。
-ipcMain.handle('lqd:run', async (event, args) => {
-  const bin = lqdPath();
+// 逐行解析 NDJSON，边收边推给渲染进程。
+function streamLqd(args, sender, opts = {}) {
+  const script = lqdPath();
+  const finalArgs = [...args, '--json'];
+  const cmd = opts.privileged ? 'pkexec' : 'bash';
+  const cmdArgs = opts.privileged ? ['bash', script, ...finalArgs] : [script, ...finalArgs];
+
   return new Promise((resolve) => {
-    const child = spawn(bin, [...args, '--json'], {
-      env: { ...process.env },
+    const child = spawn(cmd, cmdArgs, {
+      env: { ...process.env, TERM: 'dumb' },
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
     const events = [];
     let buf = '';
     let stderr = '';
 
-    const onData = (chunk) => {
-      buf += chunk.toString();
-      let idx;
-      while ((idx = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, idx).trim();
-        buf = buf.slice(idx + 1);
-        if (!line) continue;
-        try {
-          const ev = JSON.parse(line);
-          events.push(ev);
-          if (!event.sender.isDestroyed()) {
-            event.sender.send('lqd:event', ev);
-          }
-        } catch {
-          // 非 JSON 行按普通日志处理
-          if (!event.sender.isDestroyed()) {
-            event.sender.send('lqd:event', { type: 'log', message: line });
-          }
-        }
-      }
+    const push = (ev) => {
+      events.push(ev);
+      if (sender && !sender.isDestroyed()) sender.send('lqd:event', ev);
     };
 
-    child.stdout.on('data', onData);
-    child.stderr.on('data', (c) => { stderr += c.toString(); });
-
-    child.on('close', (code) => {
-      resolve({ code, events, stderr });
-    });
-    child.on('error', (err) => {
-      resolve({ code: -1, events, stderr: String(err) });
-    });
-  });
-});
-
-// 需要提权的操作：用系统图形提权对话框。
-ipcMain.handle('lqd:runPrivileged', async (event, args) => {
-  const bin = lqdPath();
-  const cmd = `pkexec "${bin}" ${args.map((a) => `"${a}"`).join(' ')} --json`;
-  return new Promise((resolve) => {
-    const child = spawn('sh', ['-c', cmd]);
-    const events = [];
-    let buf = '';
-    let stderr = '';
     child.stdout.on('data', (chunk) => {
       buf += chunk.toString();
       let idx;
@@ -117,45 +83,57 @@ ipcMain.handle('lqd:runPrivileged', async (event, args) => {
         buf = buf.slice(idx + 1);
         if (!line) continue;
         try {
-          const ev = JSON.parse(line);
-          events.push(ev);
-          if (!event.sender.isDestroyed()) event.sender.send('lqd:event', ev);
+          push(JSON.parse(line));
         } catch {
-          if (!event.sender.isDestroyed()) event.sender.send('lqd:event', { type: 'log', message: line });
+          push({ type: 'log', level: 'info', message: line });
         }
       }
     });
-    child.stderr.on('data', (c) => { stderr += c.toString(); });
-    child.on('close', (code) => resolve({ code, events, stderr }));
-    child.on('error', (err) => resolve({ code: -1, events, stderr: String(err) }));
-  });
-});
 
-ipcMain.handle('lqd:detect', async () => {
+    child.stderr.on('data', (c) => { stderr += c.toString(); });
+
+    child.on('close', (code) => resolve({ code, events, stderr }));
+    child.on('error', (e) => resolve({ code: -1, events, stderr: String(e.message) }));
+  });
+}
+
+ipcMain.handle('lqd:run', (event, args) => streamLqd(args, event.sender));
+
+ipcMain.handle('lqd:runPrivileged', (event, args) =>
+  streamLqd(args, event.sender, { privileged: true }));
+
+// 一次性命令：收集完整输出后返回解析结果。
+function once(args) {
   return new Promise((resolve) => {
-    const child = spawn(lqdPath(), ['detect', '--json']);
-    let out = '';
-    let err = '';
-    child.stdout.on('data', (c) => { out += c.toString(); });
-    child.stderr.on('data', (c) => { err += c.toString(); });
-    child.on('close', () => {
-      try {
-        resolve(JSON.parse(out));
-      } catch {
-        console.error('detect 失败', err || out);
-        resolve(null);
-      }
+    const script = lqdPath();
+    const child = spawn('bash', [script, ...args, '--json'], {
+      env: { ...process.env, TERM: 'dumb' },
     });
-    child.on('error', (e) => {
-      console.error('无法启动 lqd：', e.message);
+    let out = '';
+    child.stdout.on('data', (c) => { out += c.toString(); });
+    child.on('close', () => {
+      // 取第一条 result 事件的 data
+      for (const line of out.split('\n')) {
+        const t = line.trim();
+        if (!t) continue;
+        try {
+          const ev = JSON.parse(t);
+          if (ev.type === 'result' && ev.data) { resolve(ev.data); return; }
+        } catch { /* 跳过非 JSON 行 */ }
+      }
       resolve(null);
     });
+    child.on('error', () => resolve(null));
   });
-});
+}
 
-ipcMain.handle('lqd:list', async () => {
+ipcMain.handle('lqd:detect', () => once(['detect']));
+
+ipcMain.handle('lqd:list', () => {
   return new Promise((resolve) => {
-    const child = spawn(lqdPath(), ['list', '--json']);
+    const child = spawn('bash', [lqdPath(), 'list', '--json'], {
+      env: { ...process.env, TERM: 'dumb' },
+    });
     let out = '';
     child.stdout.on('data', (c) => { out += c.toString(); });
     child.on('close', () => {

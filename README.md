@@ -2,7 +2,7 @@
 
 一条命令装好 Linux 上的 AI Agent CLI 和开发环境。
 
-面向两类人：不想敲命令的用图形界面，习惯终端的用 TUI 或直接命令行。
+**只要 bash 和 curl。** 不需要 Go、Node、Python 或任何编译环境——刚装好的系统就能跑。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/echohaoran/lqd/main/scripts/install.sh | bash
@@ -54,6 +54,8 @@ lqd mirror --auto               # 自动测速换源
 lqd mirror aliyun --dry-run     # 只看会改什么，不动手
 ```
 
+所有命令都支持 `--json`，输出 NDJSON，方便脚本或图形界面解析。
+
 ## 支持的发行版
 
 | 家族 | 发行版 | 包管理器 |
@@ -74,20 +76,35 @@ lqd mirror aliyun --dry-run     # 只看会改什么，不动手
 - **不需要 root 也能装 Agent**。四个 CLI 走 npm 用户级前缀。
 - **不收集任何数据**，不联网上报。
 
-## 从源码构建
+## 项目结构
+
+```
+lqd                  主入口，命令解析与调度
+lib/core.sh          输出、系统检测、包管理器抽象
+lib/mirror.sh        换源
+lib/install.sh       组件安装
+lib/tui.sh           终端界面
+scripts/build.sh     把上面合并成单文件 dist/lqd.sh
+scripts/install.sh   安装器
+gui/                 Electron 图形界面
+```
+
+开发时直接跑 `./lqd`。发布时 `./scripts/build.sh` 生成自包含的 `dist/lqd.sh`。
+
+## 开发
 
 ```bash
 git clone https://github.com/echohaoran/lqd
 cd lqd
-go build -o lqd ./cmd/lqd
+./lqd detect        # 直接跑
+./scripts/build.sh  # 生成单文件
+bash -n lqd lib/*.sh  # 语法检查
 
 # GUI
-cd gui
-npm install
-npx electron .
+cd gui && npm install && npx electron .
 ```
 
-推送 tag 会自动构建 CLI（amd64/arm64）与 AppImage 并发到 Releases。
+推送 tag 会自动检查、测试三个发行版、构建 AppImage 并发到 Releases。
 
 ## 许可
 
