@@ -171,10 +171,11 @@ test "$(comp_field muse-cli 6)" = muse
 test "$(comp_field workbuddy 3)" = office
 (
   export HOME="$tmp/desktop-home" XDG_DATA_HOME="$tmp/desktop-data" LQD_DESKTOP_DIR="$tmp/desktop-assets"
+  LQD_VERSION=0.1.0
   mkdir -p "$LQD_DESKTOP_DIR"
-  LQD_DRY_RUN=1 LQD_PM=apt LQD_ARCH=amd64 install_lqd | grep -q 'LQD-linux-amd64.deb'
-  LQD_DRY_RUN=1 LQD_PM=dnf LQD_ARCH=arm64 install_lqd | grep -q 'LQD-linux-aarch64.rpm'
-  LQD_DRY_RUN=1 LQD_PM=apk LQD_ARCH=arm64 install_lqd | grep -q 'LQD-linux-arm64.AppImage'
+  LQD_DRY_RUN=1 LQD_PM=apt LQD_ARCH=amd64 install_lqd | grep -Fq 'LQD_0.1.0_amd64.deb'
+  LQD_DRY_RUN=1 LQD_PM=dnf LQD_ARCH=arm64 install_lqd | grep -Fq 'LQD_0.1.0_aarch64.rpm'
+  LQD_DRY_RUN=1 LQD_PM=apk LQD_ARCH=arm64 install_lqd | grep -Fq 'LQD_0.1.0_arm64.AppImage'
   test ! -d "$HOME"
 
   for asset in LQD-linux-amd64.deb LQD-linux-aarch64.rpm LQD-linux-x86_64.AppImage; do
@@ -194,18 +195,42 @@ test "$(comp_field workbuddy 3)" = office
   grep -q '^Exec=' "$XDG_DATA_HOME/applications/lqd-gui.desktop"
 
   desktop_assets=$LQD_DESKTOP_DIR
+  mirror_version=''
   _download() {
-    case "$3" in
-      https://mirror.example.com/lqd/LQD-linux-x86_64.AppImage*) cp "$desktop_assets/${3##*/}" "$2" ;;
+    local url="${!#}"
+    case "$url" in
+      https://mirror.example.com/lqd/version.txt) printf '%s\n' "$mirror_version" ;;
+      https://mirror.example.com/lqd/LQD_0.10.0_x86_64.AppImage*|https://mirror.example.com/lqd/LQD-linux-x86_64.AppImage*)
+        cp "$desktop_assets/${url##*/}" "${@: -2:1}" ;;
+      "$LQD_RELEASES_URL/latest/download/version.txt") printf '%s\n' "$mirror_version" ;;
+      "$LQD_RELEASES_URL/download/v0.10.0/LQD_0.10.0_x86_64.AppImage.sha256")
+        cp "$desktop_assets/${url##*/}" "${@: -2:1}" ;;
+      "https://proxy.example.com/$LQD_RELEASES_URL/download/v0.10.0/LQD_0.10.0_x86_64.AppImage")
+        cp "$desktop_assets/${url##*/}" "${@: -2:1}" ;;
       *) return 1 ;;
     esac
   }
   LQD_DESKTOP_DIR= LQD_DESKTOP_BASE_URL=https://mirror.example.com/lqd \
     LQD_PM=pacman LQD_ARCH=amd64 install_lqd
-
   printf '#!/bin/sh\nexit 1\n' > "$LQD_DESKTOP_DIR/LQD-linux-x86_64.AppImage"
   if LQD_PM=pacman LQD_ARCH=amd64 install_lqd > "$tmp/unchecked-desktop"; then exit 1; fi
   "$HOME/.local/bin/lqd-gui"
+
+  mirror_version=0.10.0
+  asset=LQD_0.10.0_x86_64.AppImage
+  printf '#!/bin/sh\nprintf "updated\\n"\n' > "$desktop_assets/$asset"
+  sha256sum < "$desktop_assets/$asset" > "$desktop_assets/$asset.sha256"
+  export LQD_DESKTOP_BASE_URL=https://mirror.example.com/lqd LQD_JSON=1
+  check_lqd_update | grep -Fq '"latest":"0.10.0","status":"available"'
+  LQD_VERSION=0.10.0 check_lqd_update | grep -Fq '"status":"current"'
+  LQD_VERSION=0.11.0 check_lqd_update | grep -Fq '"status":"ahead"'
+  if mirror_version='../0.10.0' check_lqd_update > "$tmp/invalid-release"; then exit 1; fi
+  LQD_DESKTOP_DIR= LQD_PM=pacman LQD_ARCH=amd64 install_lqd
+  test "$("$HOME/.local/bin/lqd-gui")" = updated
+  LQD_DESKTOP_DIR= LQD_DESKTOP_BASE_URL= LQD_GITHUB_MIRROR=https://proxy.example.com \
+    LQD_PM=pacman LQD_ARCH=amd64 install_lqd
+  printf '%s\n' "$mirror_version" > "$desktop_assets/version.txt"
+  LQD_PM=pacman LQD_ARCH=amd64 install_lqd
 )
 (
   LQD_ARCH=arm64

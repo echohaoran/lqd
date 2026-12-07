@@ -337,11 +337,41 @@ async function runDoctor() {
   }
 }
 
+async function checkUpdate() {
+  const button = $('#checkUpdateBtn');
+  const download = $('#releaseBtn');
+  const status = $('#updateStatus');
+  button.disabled = true;
+  download.hidden = true;
+  status.textContent = '正在检查正式版本…';
+  try {
+    const release = await window.lqd.checkUpdate();
+    if (!release) throw new Error('无法读取正式版版本信息');
+    switch (release.status) {
+      case 'available':
+        status.textContent = `当前版本 ${release.current}，发现新版本 ${release.latest}`;
+        download.onclick = () => window.lqd.openExternal(release.url);
+        download.hidden = false;
+        break;
+      case 'ahead':
+        status.textContent = `当前版本 ${release.current} 高于最新正式版 ${release.latest}`;
+        break;
+      default:
+        status.textContent = `LQD ${release.current} 已是最新正式版`;
+    }
+  } catch {
+    status.textContent = '无法读取正式版版本信息，请检查网络或镜像地址。';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function bind() {
   $('#installBtn').addEventListener('click', runComponentAction);
   $('#applyMirrorBtn').addEventListener('click', () => applyMirror());
   $('#restoreMirrorBtn').addEventListener('click', () => applyMirror(true));
   $('#doctorBtn').addEventListener('click', runDoctor);
+  $('#checkUpdateBtn').addEventListener('click', checkUpdate);
 
   $('#componentMode').addEventListener('click', () => {
     state.componentAction = state.componentAction === 'install' ? 'uninstall' : 'install';

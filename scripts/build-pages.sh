@@ -43,7 +43,7 @@ config=$(jq -ce --arg pages "$PAGES_URL" --arg repository "$REPO_URL" '
     (if .tagName then {
       tag: .tagName, url: .url, cli: asset("^lqd\\.sh$"),
       checksum: asset("^lqd\\.sh\\.sha256$"),
-      appImage: asset("-(x86_64|x64|amd64)\\.AppImage$")
+      appImage: asset("[-_](x86_64|x64|amd64)\\.AppImage$")
     } else null end)}
 ' <<< "$release")
 printf 'window.LQD_SITE = %s;\n' "$config" > "$OUT/site-config.js"

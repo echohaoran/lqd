@@ -39,7 +39,7 @@
         "deb",
         "rpm"
       ],
-      "artifactName": "LQD-linux-${arch}.${ext}",
+      "artifactName": "LQD_${version}_${arch}.${ext}",
       "maintainer": "LQD Maintainers",
       "category": "Development",
       "icon": "build/icon.png",

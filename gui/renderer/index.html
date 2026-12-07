@@ -39,6 +39,7 @@
         <button class="tab active" data-tab="install">组件日志</button>
         <button class="tab" data-tab="mirror">换源</button>
         <button class="tab" data-tab="doctor">体检</button>
+        <button class="tab" data-tab="update">更新</button>
       </nav>
 
       <div class="panel active" id="panel-install">
@@ -64,6 +65,15 @@
         <p class="desc">检查系统适配情况与已安装组件。</p>
         <button class="ghost" id="doctorBtn">重新体检</button>
         <div id="doctorOut" class="doctor"></div>
+      </div>
+
+      <div class="panel" id="panel-update">
+        <h3>LQD 更新</h3>
+        <div class="row">
+          <button class="primary" id="checkUpdateBtn">检查更新</button>
+          <button class="ghost" id="releaseBtn" hidden>打开下载页</button>
+        </div>
+        <p class="desc" id="updateStatus" role="status"></p>
       </div>
     </section>
   </main>

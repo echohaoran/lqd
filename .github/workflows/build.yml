@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   lint:
@@ -114,72 +114,76 @@ jobs:
           ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
         run: bash scripts/build-desktop.sh
       - name: 校验产物
+        id: packages
         working-directory: gui/dist
         env:
           DEB_ARCH: ${{ matrix.arch }}
           RPM_ARCH: ${{ matrix.rpmArch }}
           APPIMAGE_ARCH: ${{ matrix.appImageArch }}
         run: |
-          deb="LQD-linux-$DEB_ARCH.deb"
-          rpm="LQD-linux-$RPM_ARCH.rpm"
-          appimage="LQD-linux-$APPIMAGE_ARCH.AppImage"
+          version=$(node -p 'require("../package.json").version')
+          deb="LQD_${version}_${DEB_ARCH}.deb"
+          rpm="LQD_${version}_${RPM_ARCH}.rpm"
+          appimage="LQD_${version}_${APPIMAGE_ARCH}.AppImage"
+          test "$(dpkg-deb -f "$deb" Version)" = "$version"
+          test "$(rpm -qp --qf '%{VERSION}' "$rpm")" = "$version"
           test "$(dpkg-deb -f "$deb" Architecture)" = "$DEB_ARCH"
           test "$(rpm -qp --qf '%{ARCH}' "$rpm")" = "$RPM_ARCH"
           dpkg-deb -x "$deb" deb-root
-          bash deb-root/opt/LQD/resources/lqd.sh version
+          test "$(bash deb-root/opt/LQD/resources/lqd.sh version)" = "lqd $version"
           rpm -qpl "$rpm" | grep -Fx '/opt/LQD/resources/lqd.sh'
           "./$appimage" --appimage-extract resources/lqd.sh
-          bash squashfs-root/resources/lqd.sh version
+          test "$(bash squashfs-root/resources/lqd.sh version)" = "lqd $version"
           for asset in "$deb" "$rpm" "$appimage"; do
             sha256sum -c "$asset.sha256"
           done
+          {
+            echo 'paths<<EOF'
+            for asset in "$deb" "$rpm" "$appimage"; do
+              printf 'gui/dist/%s\ngui/dist/%s.sha256\n' "$asset" "$asset"
+            done
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: lqd-desktop-${{ matrix.arch }}
-          path: gui/dist/LQD-linux-*
+          path: ${{ steps.packages.outputs.paths }}
           if-no-files-found: error
 
   release:
     name: 发布
     runs-on: ubuntu-24.04
     needs: [lint, test, build-gui]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
+    permissions:
+      contents: write
+    concurrency:
+      group: lqd-release
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
-      - name: 构建单文件
-        run: ./scripts/build.sh
-      - name: 生成校验和
-        run: |
-          cd dist
-          sha256sum lqd.sh > lqd.sh.sha256
-          cat lqd.sh.sha256
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: lqd-desktop-*
           path: gui-artifact
           merge-multiple: true
-      - name: 汇总
+      - name: 汇总产物和版本日志
         run: |
-          mkdir -p release
-          cp dist/lqd.sh dist/lqd.sh.sha256 release/
-          cp gui-artifact/LQD-linux-* release/
-          ls -lh release/
+          tag=
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag=$GITHUB_REF_NAME; fi
+          bash scripts/prepare-release.sh gui-artifact "$tag"
       - name: 创建 Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release/*
-          generate_release_notes: true
-          body: |
-            ## 安装
-
-            ```bash
-            bash ./lqd.sh install orca
-            bash ./lqd.sh install magpie
-            bash ./lqd.sh install-lqd
-            ```
-
-            只需要 bash 和 curl，不需要 Go、Node 或任何编译环境。
-
-            也可以直接下载：
-            - `lqd.sh`：单文件脚本，`bash lqd.sh` 即可
-            - `.deb`、`.rpm` 与 `.AppImage`：amd64 和 arm64 图形界面，每个产物附 SHA-256 校验文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat dist/release/version.txt)
+          tag="v$version"
+          if commit=$(git rev-parse -q --verify "refs/tags/$tag^{commit}") && [ "$commit" != "$GITHUB_SHA" ]; then
+            echo "标签 $tag 已指向其他提交"
+            exit 1
+          fi
+          gh release create "$tag" dist/release/* --target "$GITHUB_SHA" \
+            --title "LQD_$version" --notes-file dist/release-notes.md

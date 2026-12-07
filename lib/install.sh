@@ -591,6 +591,57 @@ _install_browser() {
   esac
 }
 
+LQD_RELEASES_URL='https://github.com/echohaoran/lqd/releases'
+
+_valid_lqd_version() {
+  [[ "$1" =~ ^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]
+}
+
+_lqd_release_version() {
+  local origin=$1 proxy=${2:-} url version
+  for url in "${proxy:+${proxy%/}/$origin/version.txt}" "$origin/version.txt"; do
+    [ -n "$url" ] || continue
+    version=$(_download --max-time 12 --max-filesize 128 "$url" 2>/dev/null) || continue
+    if _valid_lqd_version "$version"; then
+      printf '%s\n' "$version"
+      return 0
+    fi
+  done
+  return 1
+}
+
+check_lqd_update() {
+  local origin="${LQD_DESKTOP_BASE_URL:-$LQD_RELEASES_URL/latest/download}"
+  local proxy='' latest url status=current i
+  local -a installed_parts latest_parts
+  origin=${origin%/}
+  case "$origin" in https://*) ;; *) err "LQD_DESKTOP_BASE_URL 必须使用 HTTPS"; return 1 ;; esac
+  if [ "$origin" = "$LQD_RELEASES_URL/latest/download" ]; then
+    proxy="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"
+  fi
+  latest=$(_lqd_release_version "$origin" "$proxy") ||
+    { err "无法读取正式版版本信息，请检查网络或镜像的 version.txt"; return 1; }
+  _valid_lqd_version "$LQD_VERSION" || { err "当前 LQD 版本格式无效"; return 1; }
+
+  IFS=. read -ra installed_parts <<< "$LQD_VERSION"
+  IFS=. read -ra latest_parts <<< "$latest"
+  for i in 0 1 2; do
+    if (( 10#${latest_parts[i]} > 10#${installed_parts[i]} )); then status=available; break; fi
+    if (( 10#${latest_parts[i]} < 10#${installed_parts[i]} )); then status=ahead; break; fi
+  done
+  url=$origin
+  if [ "$origin" = "$LQD_RELEASES_URL/latest/download" ]; then url="$LQD_RELEASES_URL/tag/v$latest"; fi
+  if [ "$LQD_JSON" = 1 ]; then
+    result update "{\"current\":\"$LQD_VERSION\",\"latest\":\"$latest\",\"status\":\"$status\",\"url\":\"$(_json_escape "$url")\"}"
+    return 0
+  fi
+  case "$status" in
+    available) info "当前版本 $LQD_VERSION，发现新版本 $latest"; info "下载：$url" ;;
+    ahead) info "当前版本 $LQD_VERSION 高于最新正式版 $latest" ;;
+    current) ok "LQD $LQD_VERSION 已是最新正式版" ;;
+  esac
+}
+
 _install_lqd_appimage() (
   local image=$1 bin="$HOME/.local/bin" tmp
   local menu="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
@@ -612,9 +663,9 @@ EOF
 )
 
 install_lqd() (
-  local ext arch="$LQD_ARCH" asset sha tmp origin url proxy=''
-  local default_origin='https://github.com/echohaoran/lqd/releases/latest/download'
-  local directory="${LQD_DESKTOP_DIR:-}"
+  local ext arch="$LQD_ARCH" asset legacy sha tmp origin url proxy='' version
+  local default_origin="$LQD_RELEASES_URL/latest/download"
+  local directory="${LQD_DESKTOP_DIR:-}" base="${LQD_DESKTOP_BASE_URL:-}"
   case "$LQD_PM" in
     apt) ext=deb ;;
     dnf|yum|zypper) ext=rpm ;;
@@ -626,29 +677,50 @@ install_lqd() (
     arm64:rpm) arch=aarch64 ;;
     *) err "LQD 桌面版目前支持 amd64 和 arm64"; return 1 ;;
   esac
-  asset="LQD-linux-$arch.$ext"
+  asset="LQD_${LQD_VERSION}_${arch}.$ext"
+  legacy="LQD-linux-$arch.$ext"
   if [ "${LQD_DRY_RUN:-0}" = 1 ]; then
     info "（演练）将安装 $asset"
     return 0
   fi
   if [ "$(uname -s)" != Linux ]; then err "LQD 桌面版仅支持 Linux"; return 1; fi
 
-  if [ -z "$directory" ] && [ -z "${LQD_DESKTOP_BASE_URL:-}" ] &&
-     [ -n "${LQD_ROOT:-}" ] && [ -f "$LQD_ROOT/gui/dist/$asset" ]; then
-    directory="$LQD_ROOT/gui/dist"
+  if [ -z "$directory" ] && [ -z "$base" ] && [ -n "${LQD_ROOT:-}" ]; then
+    if [ -f "$LQD_ROOT/gui/dist/$asset" ] || [ -f "$LQD_ROOT/gui/dist/$legacy" ] ||
+       [ -f "$LQD_ROOT/gui/dist/version.txt" ]; then
+      directory="$LQD_ROOT/gui/dist"
+    fi
   fi
   tmp=$(mktemp -d) || return 1
   trap 'rm -rf "$tmp"' EXIT
   if [ -n "$directory" ]; then
+    if [ -f "${directory%/}/version.txt" ]; then
+      version=$(cat "${directory%/}/version.txt") && _valid_lqd_version "$version" ||
+        { err "本地 version.txt 无效"; return 1; }
+      asset="LQD_${version}_${arch}.$ext"
+    elif [ ! -f "${directory%/}/$asset" ]; then
+      asset=$legacy
+    fi
     url="${directory%/}/$asset"
     cp -- "$url.sha256" "$tmp/checksum" || { err "未找到 $asset 的校验文件"; return 1; }
   else
-    origin="${LQD_DESKTOP_BASE_URL:-$default_origin}"
+    origin="${base:-$default_origin}"
+    origin=${origin%/}
     case "$origin" in https://*) ;; *) err "LQD_DESKTOP_BASE_URL 必须使用 HTTPS"; return 1 ;; esac
-    url="${origin%/}/$asset"
-    _download -o "$tmp/checksum" "$url.sha256" ||
-      { err "无法下载 $asset 的校验文件，请检查 Release 或镜像地址"; return 1; }
-    if [ "$origin" = "$default_origin" ]; then proxy="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"; fi
+    if [ "$origin" = "$default_origin" ]; then
+      proxy="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"
+    fi
+    if version=$(_lqd_release_version "$origin" "$proxy"); then
+      asset="LQD_${version}_${arch}.$ext"
+      if [ "$origin" = "$default_origin" ]; then origin="$LQD_RELEASES_URL/download/v$version"; fi
+    elif ! _download --max-time 12 -o "$tmp/checksum" "$origin/$asset.sha256" 2>/dev/null; then
+      asset=$legacy
+    fi
+    url="$origin/$asset"
+    if [ ! -s "$tmp/checksum" ] || [ "$asset" = "$legacy" ]; then
+      _download --max-time 12 -o "$tmp/checksum" "$url.sha256" ||
+        { err "无法下载 $asset 的校验文件，请检查 Release 或镜像地址"; return 1; }
+    fi
   fi
   sha=$(awk 'NR == 1 {print $1; exit}' "$tmp/checksum")
   [[ "$sha" =~ ^[a-fA-F0-9]{64}$ ]] || { err "LQD 桌面版的 SHA-256 无效"; return 1; }

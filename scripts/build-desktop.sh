@@ -13,6 +13,12 @@ export USE_SYSTEM_FPM=true
 install -m 755 "$ROOT/dist/lqd.sh" "$ROOT/gui/build/lqd.sh"
 
 cd "$ROOT/gui"
+version=$(node -p 'require("./package.json").version')
+if ! [[ "$version" =~ ^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]] ||
+   [ "$("$ROOT/dist/lqd.sh" version)" != "lqd $version" ]; then
+  printf '%s\n' 'CLI 和 GUI 必须使用相同的三段式正式版本号。' >&2
+  exit 1
+fi
 npm run dist -- "$@"
 cd dist
 
@@ -42,11 +48,12 @@ fix_arm64_appimage() (
     mv -f -- "$tmp/image" "$image"
 )
 
-if [ -f LQD-linux-arm64.AppImage ]; then
-  fix_arm64_appimage LQD-linux-arm64.AppImage ||
+arm_image="LQD_${version}_arm64.AppImage"
+if [ -f "$arm_image" ]; then
+  fix_arm64_appimage "$arm_image" ||
     { printf '%s\n' 'arm64 AppImage 的运行时修补失败，请检查 patchelf。' >&2; exit 1; }
 fi
-for asset in LQD-linux-*.deb LQD-linux-*.rpm LQD-linux-*.AppImage; do
+for asset in "LQD_${version}_"*.{deb,rpm,AppImage}; do
   [ -f "$asset" ] || continue
   sha256sum "$asset" > "$asset.sha256"
 done

@@ -57,6 +57,12 @@ Komi 的 Linux AppImage 当前支持 amd64，安装后运行 `komi-store`。缺�
 
 从**当前托管平台**的发布页可以下载单文件 CLI 和 amd64、arm64 的桌面安装包。
 
+| 平台 | x86-64 安装包示例 | ARM64 安装包示例 |
+| --- | --- | --- |
+| Debian、Ubuntu | `LQD_0.1.0_amd64.deb` | `LQD_0.1.0_arm64.deb` |
+| Fedora | `LQD_0.1.0_x86_64.rpm` | `LQD_0.1.0_aarch64.rpm` |
+| 其他兼容的 Linux | `LQD_0.1.0_x86_64.AppImage` | `LQD_0.1.0_arm64.AppImage` |
+
 ```bash
 bash ./lqd.sh install orca
 bash ./lqd.sh install magpie
@@ -73,7 +79,11 @@ lqd install-lqd             # 安装 LQD 桌面版
 
 安装后可从应用菜单启动 LQD，或执行 `lqd-gui`。AppImage 安装在 `~/.local/bin/lqd-gui`，需要兼容 Electron 的 glibc 环境和图形桌面。缺少 FUSE 时可运行 `APPIMAGE_EXTRACT_AND_RUN=1 ~/.local/bin/lqd-gui`。
 
-桌面安装包和同名 `.sha256` 需来自同一份发布。默认使用上游 GitHub Release，支持用 `LQD_DESKTOP_DIR=./assets` 指向本地包，或用 `LQD_DESKTOP_BASE_URL=https://mirror.example.com/lqd` 改用可信 HTTPS 镜像。
+桌面安装包和同名 `.sha256` 需来自同一份发布。默认从 GitHub 最新正式 Release 获取版本号并校验下载文件。也可用 `LQD_DESKTOP_DIR=./assets` 指向本地发布文件，或用 `LQD_DESKTOP_BASE_URL=https://mirror.example.com/lqd` 改用可信 HTTPS 镜像。镜像应将整套发布文件和 `version.txt` 放在同一目录。
+
+### 检查更新
+
+运行 `lqd check-update`，在终端工作区的「LQD」页签选择「检查更新」，或在桌面版打开「更新」页签。发现新版本时会显示下载入口。检查会读取最新正式 Release 的 `version.txt`，也支持 `LQD_DESKTOP_BASE_URL` 指定的镜像。
 
 ### 安装单文件 CLI
 
@@ -383,4 +393,8 @@ bash ./scripts/build-desktop.sh  # 构建当前架构的安装包和校验文件
 npm --prefix ./gui start         # 开发调试
 ```
 
-[GitHub Actions 工作流](./.github/workflows/build.yml) 在 Ubuntu 22.04、24.04 和 Debian 12 容器中测试 CLI，并分别构建 amd64、arm64 的桌面安装包。推送 `v*` 标签后，工作流将安装包和校验文件一同上传到 Release。其他托管平台可直接复用以上相对路径命令。
+[GitHub Actions 工作流](./.github/workflows/build.yml) 在 Ubuntu 22.04、24.04 和 Debian 12 容器中测试 CLI，并分别构建和校验 amd64、arm64 的 deb、rpm 和 AppImage。
+
+发布前，将 `lqd`、`gui/package.json` 和 `gui/package-lock.json` 中的版本更新为同一个三段式版本号，并在 [CHANGELOG.md](./CHANGELOG.md) 添加对应的 `## 版本号` 小节。推送匹配的标签（例如 `v0.1.0`），或在 GitHub Actions 的 `build` 工作流中从默认分支点击 **Run workflow**，即可自动发布。Release 标题为 `LQD_版本号`，附六个桌面包、单文件 CLI、各自的 SHA-256 文件、`version.txt` 和本版本日志。
+
+其他托管平台可复用相对路径构建命令，汇总两种架构的产物后运行 `bash ./scripts/prepare-release.sh`。上传 `dist/release/` 中的文件，并使用 `dist/release-notes.md` 作为发布说明。

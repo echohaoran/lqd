@@ -54,6 +54,7 @@ usage() {
   lqd install <组件...>            安装组件
   lqd install --all                安装全部
   lqd install-lqd                  根据系统安装 LQD 桌面版
+  lqd check-update                 检查 LQD 最新正式版本
   lqd rime install [fcitx5|ibus]    安装 RIME 输入法和雾凇拼音
   lqd uninstall <组件...>          卸载可识别的组件
   lqd detect                       检测系统
@@ -357,6 +358,7 @@ main() {
       cmd_install
       ;;
     install-lqd) detect_system; install_lqd ;;
+    check-update) check_lqd_update ;;
     rime) detect_system; rime_command "${LQD_ARGS[@]:1}" ;;
     system) detect_system; system_config "${LQD_ARGS[@]:1}" ;;
     uninstall)

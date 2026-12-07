@@ -131,6 +131,7 @@ function once(args) {
 }
 
 ipcMain.handle('lqd:detect', () => once(['detect']));
+ipcMain.handle('lqd:checkUpdate', () => once(['check-update']));
 
 ipcMain.handle('lqd:list', () => {
   return new Promise((resolve) => {

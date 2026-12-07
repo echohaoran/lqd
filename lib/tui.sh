@@ -113,7 +113,12 @@ _tui_load() {
       ;;
     detect) TUI_ROWS=('detect|检测系统|系统|查看发行版、架构、libc 和包管理器。') ;;
     doctor) TUI_ROWS=('doctor|运行环境体检|系统|查看组件安装状态、版本和环境建议。') ;;
-    desktop) TUI_ROWS=('install-lqd|安装 LQD 桌面版|安装|按系统自动选择 deb、rpm 或 AppImage。') ;;
+    desktop)
+      TUI_ROWS=(
+        'install-lqd|安装 LQD 桌面版|安装|按系统自动选择 deb、rpm 或 AppImage。'
+        'check-update|检查更新|版本|查看最新正式版及下载地址。'
+      )
+      ;;
     system)
       TUI_ROWS=(
         'static-ip|配置固定 IP|网络|设置 IPv4 地址、网关和 DNS，确认后保存。'
@@ -338,7 +343,9 @@ _tui_execute() {
     doctor) cmd_doctor || rc=$? ;;
     system) _tui_system_action "$key" || rc=$? ;;
     desktop)
-      if [ "${LQD_DRY_RUN:-0}" = 1 ] || [ "${LQD_YES:-0}" = 1 ]; then
+      if [ "$key" = check-update ]; then
+        check_lqd_update || rc=$?
+      elif [ "${LQD_DRY_RUN:-0}" = 1 ] || [ "${LQD_YES:-0}" = 1 ]; then
         install_lqd || rc=$?
       else
         printf '  安装 LQD 桌面版？[y/N] '

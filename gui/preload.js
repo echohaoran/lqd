@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('lqd', {
   run: (args) => ipcRenderer.invoke('lqd:run', args),
   runPrivileged: (args) => ipcRenderer.invoke('lqd:runPrivileged', args),
   detect: () => ipcRenderer.invoke('lqd:detect'),
+  checkUpdate: () => ipcRenderer.invoke('lqd:checkUpdate'),
   doctor: () => ipcRenderer.invoke('lqd:detect').then(() => ipcRenderer.invoke('lqd:run', ['doctor'])).then(async (res) => {
     const r = (res.events || []).find((e) => e.type === 'result' && e.id === 'doctor');
     return r ? r.data : null;

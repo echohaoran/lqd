@@ -6,7 +6,8 @@ CLI 和 GUI 声明版本均为 `0.1.0`。项目以 Bash 脚本完成安装、环
 
 - [`lqd`](../lqd) 负责 CLI 调度，无子命令时进入 [`lib/tui.sh`](../lib/tui.sh)。系统检测、组件安装与换源分别由 [`lib/core.sh`](../lib/core.sh)、[`lib/install.sh`](../lib/install.sh) 和 [`lib/mirror.sh`](../lib/mirror.sh) 处理。
 - [Electron 主进程](../gui/main.js) 通过 JSON 调用 CLI。GUI 将系统软件包的提权安装与当前用户的应用安装分开执行。
-- [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[桌面构建脚本](../scripts/build-desktop.sh) 生成 deb、rpm、AppImage 和各自的 SHA-256 文件。[GitHub Actions](../.github/workflows/build.yml) 分别构建 amd64 和 arm64 产物，`v*` 标签触发 Release。
+- [`scripts/build.sh`](../scripts/build.sh) 生成自包含的 `dist/lqd.sh`。[安装器](../scripts/install.sh) 从当前检出目录构建，也可接受本地单文件或指定 HTTPS 发布目录。[桌面构建脚本](../scripts/build-desktop.sh) 生成 `LQD_版本号_架构` 命名的 deb、rpm、AppImage 与 SHA-256 文件。匹配版本的 `v*` 标签和默认分支的手动运行会触发[发布工作流](../.github/workflows/build.yml)，由[汇总脚本](../scripts/prepare-release.sh)校验六个桌面包并从 [CHANGELOG.md](../CHANGELOG.md) 提取本版本说明。
+- `lqd check-update`、终端「LQD」页签和桌面「更新」页签共用 `version.txt` 检查最新正式版。自建镜像用 `LQD_DESKTOP_BASE_URL` 指定。默认桌面安装按查到的版本固定下载标签，避免发布切换时混用校验文件与安装包。
 - 从终端管道执行安装器时，通过控制终端打开刚安装的 TUI。无终端环境只执行安装，可用于 CI。
 - 终端工作区的页签包括安装、卸载、换源、检测、体检、清单、帮助、LQD 和系统配置。LQD 页签调用 `lqd install-lqd` 的安装逻辑，根据包管理器选择 deb、rpm 或 AppImage。键盘和 xterm SGR 鼠标事件使用同一套列表，操作日志显示在终端滚动缓冲区，执行完可以返回工作区。
 - [`lib/system-config.sh`](../lib/system-config.sh) 为 TUI 系统配置页和 `lqd system` 提供固定 IPv4、临时 DNS 修复和 `/etc/hosts` 本地回环修复。固定 IP 使用 NetworkManager 检查点或 Netplan 试用回退，Hosts 备份写入 `/var/lib/lqd/system-config`。
