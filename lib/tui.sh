@@ -222,10 +222,10 @@ _tui_draw() {
   case "$mode" in
     install|uninstall)
       label="执行${TUI_TABS[TUI_TAB]} · 已选 ${#TUI_SELECTED[@]} 项"
-      shortcuts='Space 勾选  a 全选  p 预览'
+      shortcuts='Space 勾选  a 全选'
       ;;
-    mirror) label='运行所选操作'; shortcuts='t 测所选  p 预览' ;;
-    desktop) label='安装 LQD 桌面版'; shortcuts='p 预览' ;;
+    mirror) label='运行所选操作'; shortcuts='t 测所选' ;;
+    desktop) label='安装 LQD 桌面版' ;;
     list) label="组件清单 · $count 项" ;;
     *) label='运行所选操作' ;;
   esac
@@ -277,15 +277,10 @@ _tui_mirror_action() {
 
 _tui_execute() {
   local action=${1:-} mode=${TUI_MODES[TUI_TAB]} key='' item rc=0
-  local LQD_DRY_RUN=${LQD_DRY_RUN:-0}
   local -a keys=()
   [ "${#TUI_ROWS[@]}" -gt 0 ] || return 0
   IFS='|' read -r key _ <<< "${TUI_ROWS[TUI_CURSOR]}"
-  case "$action:$mode" in
-    preview:install|preview:uninstall|preview:mirror|preview:desktop) LQD_DRY_RUN=1 ;;
-    test:mirror) ;;
-    test:*|preview:*) return 0 ;;
-  esac
+  if [ "$action" = test ] && [ "$mode" != mirror ]; then return 0; fi
   case "$mode" in
     list) return 0 ;;
     install|uninstall)
@@ -312,7 +307,7 @@ _tui_execute() {
     detect) cmd_detect || rc=$? ;;
     doctor) cmd_doctor || rc=$? ;;
     desktop)
-      if [ "$LQD_DRY_RUN" = 1 ] || [ "${LQD_YES:-0}" = 1 ]; then
+      if [ "${LQD_DRY_RUN:-0}" = 1 ] || [ "${LQD_YES:-0}" = 1 ]; then
         install_lqd || rc=$?
       else
         printf '  安装 LQD 桌面版？[y/N] '
@@ -385,7 +380,6 @@ tui_run() {
         esac
         ;;
       enter) _tui_execute || break ;;
-      p) _tui_execute preview || break ;;
       t) _tui_execute test || break ;;
     esac
     if [ "$TUI_CURSOR" -lt 0 ]; then TUI_CURSOR=0; fi
