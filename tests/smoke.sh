@@ -503,4 +503,24 @@ sha=$(sha256sum "$tmp/good" | awk '{print $1}')
 _get_verified "$tmp/asset" "$sha" "$tmp/bad" "$tmp/good" > "$tmp/download"
 cmp "$tmp/asset" "$tmp/good"
 if _get_verified "$tmp/asset" "$sha" "$tmp/bad" > "$tmp/rejected"; then exit 1; fi
+(
+  curl() {
+    local args=" $* "
+    [[ "$args" = *' -sS '* && "$args" = *' --speed-limit 1 --speed-time 30 --max-time 0 '* ]] || return 1
+    case "${!#}" in
+      https://mirror.example.com/*) return 28 ;;
+      https://github.example.com/*) cp "$tmp/good" "${@: -2:1}" ;;
+      *) return 1 ;;
+    esac
+  }
+  _get_verified "$tmp/progress-asset" "$sha" \
+    'https://mirror.example.com/file?signature=private' \
+    'https://github.example.com/file' > "$tmp/progress-log"
+  cmp "$tmp/progress-asset" "$tmp/good"
+  grep -Fq '下载 progress-asset（mirror.example.com）' "$tmp/progress-log"
+  grep -Fq 'mirror.example.com 下载失败' "$tmp/progress-log"
+  grep -Fq '下载 progress-asset（github.example.com）' "$tmp/progress-log"
+  grep -Fq '校验 progress-asset 的 SHA-256' "$tmp/progress-log"
+  if grep -Fq 'signature=' "$tmp/progress-log"; then exit 1; fi
+)
 printf '%s\n' 'LQD smoke tests passed'

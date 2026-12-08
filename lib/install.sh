@@ -153,7 +153,19 @@ comp_installed() {
 # ---------- 各组件安装 ----------
 
 _download() {
-  curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 8 --max-time 600 "$@"
+  local arg
+  local -a progress=(-sS)
+  # curl 的进度写到 stderr。保留命令替换、自动化和 GUI 的输出格式。
+  if [ -t 2 ] && [ "$LQD_JSON" != 1 ]; then
+    for arg in "$@"; do
+      if [ "$arg" = -o ]; then
+        progress=(--no-silent)
+        break
+      fi
+    done
+  fi
+  curl -fL "${progress[@]}" --proto '=https' --proto-redir '=https' \
+    --connect-timeout 8 --max-time 600 --speed-limit 1 --speed-time 30 "$@"
 }
 
 _verify_sha256() {
@@ -163,18 +175,33 @@ _verify_sha256() {
 }
 
 _get_verified() {
-  local output=$1 sha=$2 source
+  local output=$1 sha=$2 source host
   shift 2
   for source in "$@"; do
     [ -n "$source" ] || continue
     case "$source" in
-      https://*) _download -o "$output" "$source" || continue ;;
-      *) [ -f "$source" ] && cp "$source" "$output" || continue ;;
+      https://*)
+        host=${source#https://}
+        host=${host%%[/?#]*}
+        host=${host##*@}
+        step "下载 ${output##*/}（${host}）"
+        # 大包在慢速镜像上可能需要超过十分钟，等待期间由低速超时负责退出。
+        if ! _download --max-time 0 -o "$output" "$source"; then
+          warn "$host 下载失败"
+          continue
+        fi
+        ;;
+      *)
+        [ -f "$source" ] || continue
+        step "读取本地安装包 ${source##*/}"
+        cp "$source" "$output" || continue
+        ;;
     esac
+    step "校验 ${output##*/} 的 SHA-256"
     if _verify_sha256 "$output" "$sha"; then return 0; fi
-    warn "下载文件 SHA-256 校验失败，尝试下一个来源"
+    warn "SHA-256 校验失败"
   done
-  err "所有下载来源均未提供通过校验的文件"
+  err "未能从任何来源获取完整且通过校验的 ${output##*/}"
   return 1
 }
 
@@ -198,9 +225,11 @@ _install_binary() (
   executable="$tmp/$asset"
   _get_release "$executable" "$key" "$version" "$sha" "$@" || return 1
   if [ -n "$member" ]; then
+    step "解压 $asset"
     tar -xOzf "$executable" "$member" > "$tmp/executable" || return 1
     executable="$tmp/executable"
   fi
+  step "写入 $HOME/.local/bin/$bin"
   sha256sum < "$executable" > "$tmp/sha256" &&
     chmod 755 "$executable" &&
     mv -f "$tmp/sha256" "$receipt/$key.sha256" &&
@@ -464,8 +493,9 @@ _install_package_file() (
   trap 'rm -rf "$tmp"' EXIT
   _get_release "$tmp/$asset" "$key" "$version" "$sha" "$@" &&
     chmod 755 "$tmp" &&
-    chmod 644 "$tmp/$asset" &&
-    pm_install "$tmp/$asset"
+    chmod 644 "$tmp/$asset" || return 1
+  step "使用 $LQD_PM 安装 $asset"
+  pm_install "$tmp/$asset"
 )
 
 _browser_package() {
@@ -710,6 +740,7 @@ install_lqd() (
     if [ "$origin" = "$default_origin" ]; then
       proxy="${LQD_GITHUB_MIRROR-https://gh-proxy.com}"
     fi
+    step "查询 LQD 桌面版的发布版本"
     if version=$(_lqd_release_version "$origin" "$proxy"); then
       asset="LQD_${version}_${arch}.$ext"
       if [ "$origin" = "$default_origin" ]; then origin="$LQD_RELEASES_URL/download/v$version"; fi
@@ -724,13 +755,14 @@ install_lqd() (
   fi
   sha=$(awk 'NR == 1 {print $1; exit}' "$tmp/checksum")
   [[ "$sha" =~ ^[a-fA-F0-9]{64}$ ]] || { err "LQD 桌面版的 SHA-256 无效"; return 1; }
-  step "获取 $asset"
   _get_verified "$tmp/$asset" "${sha,,}" "${proxy:+${proxy%/}/$url}" "$url" || return 1
   if [ "$ext" = AppImage ]; then
+    step "写入 $HOME/.local/bin/lqd-gui"
     _install_lqd_appimage "$tmp/$asset" || return 1
     ok "LQD 已安装，可从应用菜单或 ~/.local/bin/lqd-gui 启动"
     if [ "$LQD_LIBC" = musl ]; then warn "当前系统使用 musl，运行此 AppImage 需要兼容的 glibc 环境"; fi
   else
+    step "使用 $LQD_PM 安装 $asset"
     chmod 755 "$tmp" && chmod 644 "$tmp/$asset" && pm_install "$tmp/$asset" || return 1
     ok "LQD 已安装，可从应用菜单或 lqd-gui 启动"
   fi
@@ -967,7 +999,11 @@ _install_npm() {
   step "npm 安装 $pkg"
   local prefix="$HOME/.local"
   export npm_config_registry="${LQD_NPM_REGISTRY:-${npm_config_registry:-https://registry.npmmirror.com}}"
-  npm install -g --prefix "$prefix" "${script_args[@]}" "$pkg" 2>&1 | tail -3 || return 1
+  if [ "$LQD_JSON" != 1 ] && [ -t 1 ] && [ -t 2 ]; then
+    npm install --loglevel=http -g --prefix "$prefix" "${script_args[@]}" "$pkg" || return 1
+  else
+    npm install -g --prefix "$prefix" "${script_args[@]}" "$pkg" 2>&1 | tail -3 || return 1
+  fi
   if [ -x "$prefix/bin/$bin" ]; then
     case ":$PATH:" in
       *":$prefix/bin:"*) ;;
