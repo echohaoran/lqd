@@ -204,6 +204,10 @@ pm_upgrade() {
 }
 
 pm_install() {
+  local package
+  local -a names=()
+  for package in "$@"; do names+=("${package##*/}"); done
+  step "使用 ${LQD_PM:-包管理器} 安装 ${names[*]}"
   case "$LQD_PM" in
     apt)    priv env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" ;;
     dnf)    priv dnf install -y "$@" ;;

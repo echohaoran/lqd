@@ -222,7 +222,7 @@ lqd rime install ibus
 
 ### 下载来源
 
-在终端选单或命令行安装时，LQD 会显示下载来源、实时传输进度、SHA-256 校验和安装阶段。安装包下载持续传输时可超过 10 分钟。连接失败或速率持续 30 秒低于 1 字节/秒时，LQD 会尝试其余可用来源。npm 组件会实时显示 npm 的网络请求。
+终端选单和图形界面都实时显示安装阶段、下载来源、传输进度、SHA-256 校验及包管理器和上游安装器的日志。图形界面在「组件日志」页固定显示当前步骤，下方可滚动查看命令输出和报错。安装包下载持续传输时可超过 10 分钟。连接失败或速率持续 30 秒低于 1 字节/秒时，LQD 会尝试其余可用来源。
 
 - npm Agent CLI 默认使用 npmmirror。glibc Linux 上的 Node.js 默认从 npmmirror 获取，Alpine 通过 apk 安装。
 - Qwen Code、CodeBuddy Code 和 GitHub Copilot CLI 使用 npmmirror。Kimi Code 在 glibc Linux 上从 Kimi 国内分发站下载官方归档，Alpine 上使用 npmmirror。

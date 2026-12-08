@@ -4,6 +4,7 @@
 // 通过 --json 输出 NDJSON，逐行解析后推给渲染进程。
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const { spawn } = require('node:child_process');
+const { stripVTControlCharacters } = require('node:util');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -54,10 +55,28 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
-// 逐行解析 NDJSON，边收边推给渲染进程。
+// curl 和包管理器用回车刷新同一行，普通日志也可能没有结尾换行。
+function readOutput(stream, report) {
+  let buffer = '';
+  let replace = false;
+  stream.setEncoding('utf8');
+  stream.on('data', (chunk) => {
+    const parts = (buffer + chunk).split(/(\r\n|\r|\n)/);
+    buffer = parts.pop();
+    for (let i = 0; i < parts.length; i += 2) {
+      const transient = parts[i + 1] === '\r';
+      report(parts[i], replace, transient);
+      replace = transient;
+    }
+  });
+  stream.on('end', () => {
+    if (buffer) report(buffer, replace, false);
+  });
+}
+
 function streamLqd(args, sender, opts = {}) {
   const script = lqdPath();
-  const finalArgs = [...args, '--json'];
+  const finalArgs = [...args, '--json', '--live-progress'];
   const cmd = opts.privileged ? 'pkexec' : 'bash';
   const cmdArgs = opts.privileged ? ['bash', script, ...finalArgs] : [script, ...finalArgs];
 
@@ -67,35 +86,33 @@ function streamLqd(args, sender, opts = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const events = [];
-    let buf = '';
-    let stderr = '';
-
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
     const push = (ev) => {
-      events.push(ev);
+      if (ev.type === 'result') events.push(ev);
       if (sender && !sender.isDestroyed()) sender.send('lqd:event', ev);
     };
 
-    child.stdout.on('data', (chunk) => {
-      buf += chunk;
-      let idx;
-      while ((idx = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, idx).trim();
-        buf = buf.slice(idx + 1);
-        if (!line) continue;
+    const report = (source) => (raw, replace, transient) => {
+      const line = stripVTControlCharacters(raw).trimEnd();
+      if (!line) return;
+      if (source === 'stdout' && !replace && !transient) {
         try {
-          push(JSON.parse(line));
-        } catch {
-          push({ type: 'log', level: 'info', message: line });
-        }
+          const event = JSON.parse(line);
+          if (event?.type) { push(event); return; }
+        } catch { /* 外部命令也会输出普通文本 */ }
       }
+      push({ type: 'log', level: 'info', message: line, source, replace, transient });
+    };
+    if (opts.privileged) push({ type: 'step', message: '正在请求管理员授权' });
+    readOutput(child.stdout, report('stdout'));
+    readOutput(child.stderr, report('stderr'));
+
+    child.on('error', (error) => {
+      push({ type: 'log', level: 'error', message: error.message });
     });
-
-    child.stderr.on('data', (c) => { stderr += c; });
-
-    child.on('close', (code) => resolve({ code, events, stderr }));
-    child.on('error', (e) => resolve({ code: -1, events, stderr: String(e.message) }));
+    child.on('close', (code, signal) => {
+      if (signal) push({ type: 'log', level: 'error', message: `进程被 ${signal} 终止` });
+      resolve({ code: code ?? -1, events });
+    });
   });
 }
 
@@ -131,6 +148,7 @@ function once(args) {
 }
 
 ipcMain.handle('lqd:detect', () => once(['detect']));
+ipcMain.handle('lqd:doctor', () => once(['doctor']));
 ipcMain.handle('lqd:checkUpdate', () => once(['check-update']));
 
 ipcMain.handle('lqd:list', () => {

@@ -523,4 +523,33 @@ if _get_verified "$tmp/asset" "$sha" "$tmp/bad" > "$tmp/rejected"; then exit 1; 
   grep -Fq '校验 progress-asset 的 SHA-256' "$tmp/progress-log"
   if grep -Fq 'signature=' "$tmp/progress-log"; then exit 1; fi
 )
+(
+  curl() {
+    case "${!#}" in
+      */package) [[ " $* " = *' --no-silent '* ]] ;;
+      */manifest) [[ " $* " = *' -sS '* ]] ;;
+    esac
+  }
+  LQD_LIVE_PROGRESS=1 _download -o "$tmp/unused" https://example.com/package
+  LQD_LIVE_PROGRESS=1 _download https://example.com/manifest
+
+  comp_installed() { return 1; }
+  LQD_DRY_RUN=1 install_many orca magpie > "$tmp/batch-log"
+  grep -Fq '[1/2] Orca' "$tmp/batch-log"
+  grep -Fq '[2/2] Magpie' "$tmp/batch-log"
+)
+(
+  export HOME="$tmp/live-npm"
+  _install_node() { :; }
+  npm() {
+    [[ " $* " = *' --loglevel=http --foreground-scripts '* ]] || return 1
+    printf '%s\n' 'fetch package metadata' 'download package' 'start postinstall' 'finish postinstall'
+    mkdir -p "$HOME/.local/bin"
+    printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/example"
+    chmod +x "$HOME/.local/bin/example"
+  }
+  LQD_LIVE_PROGRESS=1 _install_npm example example 2> "$tmp/npm-progress"
+  grep -Fq 'fetch package metadata' "$tmp/npm-progress"
+  grep -Fq 'finish postinstall' "$tmp/npm-progress"
+)
 printf '%s\n' 'LQD smoke tests passed'

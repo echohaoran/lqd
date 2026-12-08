@@ -156,7 +156,7 @@ _download() {
   local arg
   local -a progress=(-sS)
   # curl 的进度写到 stderr。保留命令替换、自动化和 GUI 的输出格式。
-  if [ -t 2 ] && [ "$LQD_JSON" != 1 ]; then
+  if [ "${LQD_LIVE_PROGRESS:-0}" = 1 ] || { [ -t 2 ] && [ "$LQD_JSON" != 1 ]; }; then
     for arg in "$@"; do
       if [ "$arg" = -o ]; then
         progress=(--no-silent)
@@ -302,12 +302,14 @@ _install_hermes_agent() (
     "${mirror:+${mirror%/}/$url}" "$url" || return 1
 
   if [ -z "${HERMES_REPO_URL:-}" ] && has git; then
+    step "检查 Hermes Agent 的 Git 镜像版本"
     mirror_commit=$(GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=8 \
       ls-remote "$repo" "refs/tags/$version^{}" 2>/dev/null | awk 'NR == 1 {print $1}')
     if [ "$mirror_commit" = "$commit" ]; then
       export HERMES_REPO_URL="$repo"
     fi
   fi
+  step "运行 Hermes Agent 安装器"
   HERMES_WEB_BUILD_LIGHT="${HERMES_WEB_BUILD_LIGHT:-1}" \
     bash "$tmp/install.sh" --commit "$commit" --non-interactive --skip-browser --skip-computer-use
 )
@@ -382,6 +384,7 @@ _install_prime_agent() (
   if [ -z "${UV_PYTHON_INSTALL_MIRROR:-}" ] && [ -n "$mirror" ]; then
     export UV_PYTHON_INSTALL_MIRROR="${mirror%/}/https://github.com/astral-sh/python-build-standalone/releases/download"
   fi
+  step "运行 Prime Agent 安装器并处理依赖"
   tar -xOzf "$tmp/$asset" install.sh > "$tmp/install.sh" &&
     PRIME_AGENT_RUST_PREFIX="$HOME/.local" sh "$tmp/install.sh" --archive "$tmp/$asset"
 )
@@ -419,12 +422,14 @@ _install_app_tree() (
   mkdir -p "$apps" "$bin" || return 1
   tmp=$(mktemp -d "$apps/.$key.XXXXXXXX") || return 1
   trap 'rm -rf "$tmp"' EXIT
-  _get_release "$tmp/$asset" "$key" "$version" "$sha" "$@" &&
-    tar -xf "$tmp/$asset" -C "$tmp" &&
+  _get_release "$tmp/$asset" "$key" "$version" "$sha" "$@" || return 1
+  step "解压 $asset"
+  tar -xf "$tmp/$asset" -C "$tmp" &&
     [ -x "$tmp/$root/$launcher" ] &&
     [ -x "$tmp/$root/$executable" ] || return 1
 
   # 同版本的完整目录可以复用，链接指向同一用户目录内的应用。
+  step "部署 $key 并写入启动命令"
   if [ ! -d "$apps/$destination" ]; then
     mv "$tmp/$root" "$tmp/$destination" || return 1
     mv -n "$tmp/$destination" "$apps/" || [ -d "$apps/$destination" ] || return 1
@@ -494,7 +499,6 @@ _install_package_file() (
   _get_release "$tmp/$asset" "$key" "$version" "$sha" "$@" &&
     chmod 755 "$tmp" &&
     chmod 644 "$tmp/$asset" || return 1
-  step "使用 $LQD_PM 安装 $asset"
   pm_install "$tmp/$asset"
 )
 
@@ -762,7 +766,6 @@ install_lqd() (
     ok "LQD 已安装，可从应用菜单或 ~/.local/bin/lqd-gui 启动"
     if [ "$LQD_LIBC" = musl ]; then warn "当前系统使用 musl，运行此 AppImage 需要兼容的 glibc 环境"; fi
   else
-    step "使用 $LQD_PM 安装 $asset"
     chmod 755 "$tmp" && chmod 644 "$tmp/$asset" && pm_install "$tmp/$asset" || return 1
     ok "LQD 已安装，可从应用菜单或 lqd-gui 启动"
   fi
@@ -863,6 +866,7 @@ _install_node_tar() (
   [ -n "$asset" ] || { err "Node.js 镜像缺少 $arch 校验记录"; return 1; }
   local version="${asset%-linux-*}"
   _get_verified "$tmp/$asset" "$sha" "${base%/}/${version#node-}/$asset" || return 1
+  step "解压并部署 Node.js"
   tar -xzf "$tmp/$asset" -C "$tmp" &&
     mkdir -p "$HOME/.local/node" &&
     cp -Rp "$tmp/${asset%.tar.gz}/." "$HOME/.local/node/"
@@ -919,7 +923,8 @@ _install_rust() {
     trap 'rm -rf "$tmp"' EXIT
     sha=$(_download "$url.sha256") || return 1
     _get_verified "$tmp/rustup-init" "${sha%% *}" "$url" &&
-      chmod +x "$tmp/rustup-init" &&
+      chmod +x "$tmp/rustup-init" || return 1
+    step "运行 rustup 并下载工具链"
       RUSTUP_DIST_SERVER="$base" RUSTUP_UPDATE_ROOT="${RUSTUP_UPDATE_ROOT:-${base%/}/rustup}" \
         "$tmp/rustup-init" -y --no-modify-path
   ) || return 1
@@ -943,8 +948,9 @@ _install_go() {
     local tmp base="${LQD_GO_MIRROR:-https://mirrors.aliyun.com/golang}"
     tmp=$(mktemp -d) || return 1
     trap 'rm -rf "$tmp"' EXIT
-    _get_verified "$tmp/$asset" "$sha" "${base%/}/$asset" "https://go.dev/dl/$asset" &&
-      mkdir -p "$HOME/.local" &&
+    _get_verified "$tmp/$asset" "$sha" "${base%/}/$asset" "https://go.dev/dl/$asset" || return 1
+    step "解压并部署 Go"
+    mkdir -p "$HOME/.local" &&
       tar -xzf "$tmp/$asset" -C "$HOME/.local"
   ) || return 1
   export PATH="$HOME/.local/go/bin:$PATH"
@@ -960,9 +966,13 @@ _install_docker() {
     tmp=$(mktemp -d) || return 1
     trap 'rm -rf "$tmp"' EXIT
     case "$source" in
-      https://*) _download -o "$tmp/docker-install.sh" "$source" || return 1 ;;
+      https://*)
+        step "下载 Docker 安装脚本"
+        _download -o "$tmp/docker-install.sh" "$source" || return 1
+        ;;
       *) cp "$source" "$tmp/docker-install.sh" || return 1 ;;
     esac
+    step "运行 Docker 安装器并配置软件源"
     priv sh "$tmp/docker-install.sh" --mirror Aliyun
   ) || return 1
   has docker
@@ -970,7 +980,6 @@ _install_docker() {
 
 _install_system_pkg() {
   local key=$1
-  step "安装 $key"
   if [ "$key" = "build-essential" ]; then
     case "$LQD_PM" in
       dnf|yum|zypper) pm_install gcc gcc-c++ make; return ;;
@@ -999,11 +1008,10 @@ _install_npm() {
   step "npm 安装 $pkg"
   local prefix="$HOME/.local"
   export npm_config_registry="${LQD_NPM_REGISTRY:-${npm_config_registry:-https://registry.npmmirror.com}}"
-  if [ "$LQD_JSON" != 1 ] && [ -t 1 ] && [ -t 2 ]; then
-    npm install --loglevel=http -g --prefix "$prefix" "${script_args[@]}" "$pkg" || return 1
-  else
-    npm install -g --prefix "$prefix" "${script_args[@]}" "$pkg" 2>&1 | tail -3 || return 1
+  if [ "${LQD_LIVE_PROGRESS:-0}" = 1 ] || { [ -t 1 ] && [ -t 2 ] && [ "$LQD_JSON" != 1 ]; }; then
+    script_args+=(--loglevel=http --foreground-scripts)
   fi
+  npm install -g --prefix "$prefix" "${script_args[@]}" "$pkg" >&2 || return $?
   if [ -x "$prefix/bin/$bin" ]; then
     case ":$PATH:" in
       *":$prefix/bin:"*) ;;
@@ -1017,15 +1025,20 @@ _install_npm() {
 
 # 安装单个组件
 install_one() {
-  local key=$1
+  local key=$1 index=${2:-}
   if ! comp_exists "$key"; then
     err "未知组件：$key"
     return 1
   fi
-  if [ "$key" = rime ]; then install_rime; return; fi
+  if [ "$key" = rime ]; then
+    step "${index:+[$index] }安装 RIME 中文输入法"
+    install_rime
+    return
+  fi
 
-  local name bin needs_node manual
+  local name bin needs_node manual title
   name=$(comp_field "$key" 2)
+  title="${index:+[$index] }$name"
   bin=$(comp_field "$key" 6)
   needs_node=$(comp_field "$key" 7)
   manual=$(comp_field "$key" 8)
@@ -1033,16 +1046,16 @@ install_one() {
   if comp_installed "$key"; then
     local v
     v=$(comp_version "$bin")
-    emit step skipped "$name 已安装${v:+ ($v)}"
+    emit step skipped "$title 已安装${v:+ ($v)}"
     return 0
   fi
 
   if [ "${LQD_DRY_RUN:-0}" = "1" ]; then
-    emit step skipped "（演练）将安装 $name"
+    emit step skipped "（演练）将安装 $title"
     return 0
   fi
 
-  emit step step "安装 $name"
+  step "安装 $title"
   local rc=1
   case "$key" in
     node)   _install_node; rc=$? ;;
@@ -1077,8 +1090,10 @@ install_one() {
       ;;
   esac
 
-  if [ $rc -ne 0 ] || ! comp_installed "$key"; then
-    err "$name 安装失败${manual:+，可手动执行：$manual}"
+  if [ "$rc" -ne 0 ] || ! comp_installed "$key"; then
+    local reason="退出码 $rc"
+    if [ "$rc" -eq 0 ]; then reason='未检测到安装后的命令或软件包'; fi
+    err "$name 安装失败（$reason）${manual:+，可手动执行：$manual}"
     return 1
   fi
 
@@ -1090,14 +1105,10 @@ install_one() {
 
 # 批量安装，汇总结果
 install_many() {
-  local -a keys=("$@")
-  local okc=0 failc=0 k
-  for k in "${keys[@]}"; do
-    if install_one "$k"; then
-      okc=$((okc + 1))
-    else
-      failc=$((failc + 1))
-    fi
+  local current=0 total=$# rc=0 key
+  for key; do
+    current=$((current + 1))
+    install_one "$key" "$current/$total" || rc=1
   done
-  [ "$failc" -eq 0 ]
+  return "$rc"
 }

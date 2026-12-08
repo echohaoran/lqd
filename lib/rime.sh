@@ -89,10 +89,12 @@ _rime_install_data() (
   trap 'rm -rf -- "$tmp"' EXIT
   step "安装雾凇拼音到 $directory"
   _get_release "$tmp/rime-ice.tar.gz" rime "$revision" "$sha" \
-    "${mirror:+${mirror%/}/$url}" "https://codeload.github.com/iDvel/rime-ice/tar.gz/$revision" &&
-    tar -xzf "$tmp/rime-ice.tar.gz" -C "$tmp" || return 1
+    "${mirror:+${mirror%/}/$url}" "https://codeload.github.com/iDvel/rime-ice/tar.gz/$revision" || return 1
+  step "解压雾凇拼音词库"
+  tar -xzf "$tmp/rime-ice.tar.gz" -C "$tmp" || return 1
 
   root="$tmp/rime-ice-$revision"
+  step "部署词库并检查输入法配置"
   mkdir -p "$directory" &&
     "${copy[@]}" -R -- "$root"/{cn_dicts,en_dicts,lua,opencc,*.schema.yaml,*.dict.yaml,symbols*.yaml,custom_phrase.txt} \
       "$directory/" || return 1

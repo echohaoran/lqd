@@ -144,26 +144,34 @@ function updateComponentControls() {
     : removing ? '保留用户配置和共享依赖' : n ? '将自动处理依赖' : '选择要安装的组件';
 }
 
-function appendLog(container, text, cls) {
+function appendLog(container, text, cls, ev) {
   const box = $(container);
+  const following = box.scrollHeight - box.clientHeight - box.scrollTop < 24;
   const ph = box.querySelector('.placeholder');
   if (ph) ph.remove();
-  const line = el('div', cls || '', text);
-  box.appendChild(line);
-  box.scrollTop = box.scrollHeight;
+  const last = box.lastElementChild;
+  const replace = ev?.replace && last?.dataset.progressSource === ev.source;
+  const line = replace ? last : el('div');
+  line.textContent = text;
+  line.className = cls || '';
+  line.dataset.progressSource = ev?.transient ? ev.source : '';
+  if (!replace) box.appendChild(line);
+  if (following) box.scrollTop = box.scrollHeight;
 }
 
 function classify(ev) {
-  if (ev.type === 'step') {
-    if (ev.status === 'failed') return 'line-err';
-    if (ev.status === 'done') return 'line-ok';
-    if (ev.status === 'skipped') return 'line-warn';
-    return 'line-step';
-  }
   if (ev.level === 'error') return 'line-err';
   if (ev.level === 'warn') return 'line-warn';
   if (ev.level === 'success') return 'line-ok';
+  if (ev.type === 'step') {
+    if (ev.level === 'skipped') return 'line-warn';
+    return 'line-step';
+  }
   return '';
+}
+
+function appendEvent(container, ev) {
+  if (ev.message) appendLog(container, ev.message, classify(ev), ev);
 }
 
 async function runComponentAction() {
@@ -197,9 +205,13 @@ async function runComponentAction() {
   renderComponents();
   $$('.tab').find((tab) => tab.dataset.tab === 'install').click();
   $('#log').textContent = '';
+  const status = $('#componentStatus');
+  status.hidden = false;
+  status.textContent = `正在准备${action}…`;
 
   const off = window.lqd.onEvent((ev) => {
-    if (ev.message) appendLog('#log', ev.message, classify(ev));
+    appendEvent('#log', ev);
+    if (ev.type === 'step' && ev.message) status.textContent = ev.message;
   });
 
   const nodeUsesPackageManager = state.system?.packageManager === 'apk' || state.system?.libc === 'musl';
@@ -221,9 +233,9 @@ async function runComponentAction() {
   try {
     if (rimeFrontend) {
       for (const [phase, run] of [['packages', privileged], ['data', window.lqd.run]]) {
-        const { code, stderr } = await run(['rime', phase, rimeFrontend, '--yes']);
-        if (stderr) appendLog('#log', stderr.trim(), 'line-warn');
+        const { code } = await run(['rime', phase, rimeFrontend, '--yes']);
         if (code !== 0) {
+          appendLog('#log', `RIME ${phase === 'packages' ? '软件包安装' : '词库部署'}失败（退出码 ${code}）`, 'line-err');
           failed = true;
           break;
         }
@@ -231,9 +243,11 @@ async function runComponentAction() {
     }
     for (const [group, run] of [[system, privileged], [user, window.lqd.run]]) {
       if (!group.length) continue;
-      const { code, stderr } = await run(removing ? [command, '--yes', ...group] : [command, ...group]);
-      if (stderr) appendLog('#log', stderr.trim(), 'line-warn');
-      if (code !== 0) failed = true;
+      const { code } = await run(removing ? [command, '--yes', ...group] : [command, ...group]);
+      if (code !== 0) {
+        appendLog('#log', `${action}命令未完成（退出码 ${code}）`, 'line-err');
+        failed = true;
+      }
     }
   } catch (error) {
     failed = true;
@@ -241,7 +255,8 @@ async function runComponentAction() {
   } finally {
     off();
   }
-  appendLog('#log', failed ? `${action}结束，有组件未成功` : `全部${action}完成`, failed ? 'line-err' : 'line-ok');
+  status.textContent = failed ? `${action}结束，有组件未成功` : `全部${action}完成`;
+  appendLog('#log', status.textContent, failed ? 'line-err' : 'line-ok');
 
   state.selected.clear();
   try {
@@ -295,13 +310,10 @@ async function applyMirror(restore = false) {
   state.mirrorBusy = true;
   renderMirrors();
   $('#mirrorLog').textContent = '';
-  const off = window.lqd.onEvent((ev) => {
-    if (ev.message) appendLog('#mirrorLog', ev.message, classify(ev));
-  });
+  const off = window.lqd.onEvent((ev) => appendEvent('#mirrorLog', ev));
   const runner = state.system && !state.system.isRoot ? window.lqd.runPrivileged : window.lqd.run;
   try {
     const res = await runner(['mirror', restore ? '--restore' : m.key]);
-    if (res.stderr) appendLog('#mirrorLog', res.stderr.trim(), 'line-warn');
     if (res.code !== 0) appendLog('#mirrorLog', `操作未完成（退出码 ${res.code}）`, 'line-err');
   } catch (error) {
     appendLog('#mirrorLog', error.message, 'line-err');
@@ -393,18 +405,16 @@ function bind() {
     renderMirrors();
     $('#probeBtn').textContent = '测速中…';
     $('#mirrorLog').textContent = '';
-    const off = window.lqd.onEvent((ev) => {
-      if (ev.message) appendLog('#mirrorLog', ev.message, classify(ev));
-    });
+    const off = window.lqd.onEvent((ev) => appendEvent('#mirrorLog', ev));
     try {
-      const { events, stderr } = await window.lqd.run(['mirror', '--test']);
+      const { events, code } = await window.lqd.run(['mirror', '--test']);
       const probe = events.find((ev) => ev.type === 'result' && ev.id === 'mirror-probe')?.data;
       if (probe) {
         state.mirrorResults = new Map(probe.mirrors.map((m) => [m.key, m.latencyMs]));
         state.bestMirror = probe.best;
         if (probe.best) state.mirror = probe.best;
       }
-      if (stderr) appendLog('#mirrorLog', stderr.trim(), 'line-warn');
+      if (code !== 0) appendLog('#mirrorLog', `测速未完成（退出码 ${code}）`, 'line-err');
     } catch (error) {
       appendLog('#mirrorLog', error.message, 'line-err');
     } finally {
