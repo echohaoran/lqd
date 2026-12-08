@@ -23,7 +23,7 @@
   <a href="#开发与构建">🛠️ 开发与构建</a>
 </p>
 
-本仓库只提供镜像快速安装、环境检测和换源脚本。第三方程序的版权、License、使用条款及后续更新以原项目为准。LQD 自身的脚本与界面代码采用 [MIT License](./LICENSE)。
+本仓库只提供镜像快速安装、环境检测和换源脚本。许可说明见 [Licence](#licence)。
 
 ## 快速安装
 
@@ -400,3 +400,9 @@ npm --prefix ./gui start         # 开发调试
 发布前，将 `lqd`、`gui/package.json` 和 `gui/package-lock.json` 中的版本更新为同一个三段式版本号，并在 [CHANGELOG.md](./CHANGELOG.md) 添加对应的 `## 版本号` 小节。推送匹配的标签（例如 `v0.1.0`），或在 GitHub Actions 的 `build` 工作流中从默认分支点击 **Run workflow**，即可自动发布。Release 标题为 `LQD_版本号`，附六个桌面包、单文件 CLI、各自的 SHA-256 文件、`version.txt` 和本版本日志。
 
 其他托管平台可复用相对路径构建命令，汇总两种架构的产物后运行 `bash ./scripts/prepare-release.sh`。上传 `dist/release/` 中的文件，并使用 `dist/release-notes.md` 作为发布说明。
+
+## Licence
+
+LQD 自身的脚本与界面代码采用 MIT License。复制或分发代码时，请保留版权声明和许可声明。 [完整许可证](./LICENSE)
+
+通过 LQD 安装的第三方软件，其版权、许可证和使用条款以各自的上游项目为准。 [组件与上游友链](#组件与上游友链)
